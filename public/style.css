@@ -44,6 +44,11 @@ button:disabled {
   opacity: 0.6;
 }
 button.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0.3em 0.55em;
   background: rgba(0, 0, 0, 0.25);
   color: #fff;
@@ -202,6 +207,7 @@ button[hidden] {
   font-size: 13px;
 }
 .race-targets button {
+  min-height: 44px;
   padding: 5px 10px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
@@ -252,6 +258,8 @@ button[hidden] {
   grid-template-columns: 2em 1fr auto;
   gap: 6px;
   width: 100%;
+  min-height: 44px;
+  align-items: center;
   padding: 3px 6px;
   border: 0;
   border-radius: 8px;
