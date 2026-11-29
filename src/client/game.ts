@@ -736,9 +736,7 @@ hud.again.addEventListener('keyup', ev => {
   if (staleSpace) ev.preventDefault()
   staleSpace = false
 })
-hud.again.addEventListener('click', () => {
-  if (performance.now() - doneAt > 600) reset()
-})
+hud.again.addEventListener('click', reset)
 hud.personalRival.addEventListener('click', () => chooseRival(personalBest))
 hud.parRival.addEventListener('click', () => chooseRival(parPilot))
 hud.login.addEventListener('click', () => {
