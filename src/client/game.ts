@@ -23,6 +23,7 @@ import {
 } from '../shared/sim.ts'
 import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
+import {joinButtonLabel, joinCommunityUrl} from './join.ts'
 import {bindFlightPointer} from './pointer.ts'
 import {
   type Camera,
@@ -91,6 +92,7 @@ const postDate = context?.postData?.day
 let day: DayKey = isDayKey(postDate) ? postDate : dayKey()
 let canSubmit = isDayKey(postDate)
 let info: DayRsp | undefined
+let joinFailed = false
 let nextDayRequest = 0
 let appliedDayRequest = 0
 let scene: Scene
@@ -534,10 +536,7 @@ function showCard(
   hud.join.hidden = pending || !loggedIn || Boolean(info?.joined)
   if (!hud.join.hidden) {
     hud.join.disabled = false
-    const sub = context?.subredditName
-    hud.join.textContent = sub
-      ? `Join r/${sub} for tomorrow's race`
-      : "Join for tomorrow's race"
+    hud.join.textContent = joinButtonLabel(joinFailed, context?.subredditName)
   }
   hud.login.hidden = !canSubmit || loggedIn || !ok
   const opening = hud.card.hidden
@@ -816,14 +815,26 @@ hud.share.addEventListener('click', async () => {
 })
 
 hud.join.addEventListener('click', async () => {
+  if (joinFailed) {
+    const url = joinCommunityUrl(context?.subredditName)
+    if (!url) {
+      toast('Community link unavailable')
+      return
+    }
+    navigateTo(url)
+    return
+  }
   hud.join.disabled = true
   try {
     await postJoin()
     if (info) info.joined = true
+    joinFailed = false
     hud.join.textContent = 'Joined'
     toast("Joined for tomorrow's race")
   } catch (err) {
+    joinFailed = true
     hud.join.disabled = false
+    hud.join.textContent = joinButtonLabel(true, context?.subredditName)
     toast(`Couldn't join: ${err instanceof Error ? err.message : err}`)
   }
 })
