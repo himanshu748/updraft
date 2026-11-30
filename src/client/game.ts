@@ -41,7 +41,7 @@ import {
   rivalSplits,
 } from './rival.ts'
 import {Sfx} from './sfx.ts'
-import {coachedThrow, resolveThrow} from './throw.ts'
+import {coachedThrow, dragAim, resolveThrow} from './throw.ts'
 
 type Mode = 'loading' | 'aim' | 'flying' | 'done'
 
@@ -65,6 +65,7 @@ const hud = {
   par: $('par'),
   bar: $('progress'),
   hint: $('hint'),
+  throw: $<HTMLButtonElement>('throw'),
   card: $('card'),
   cardBody: $('card-body'),
   verification: $('verification'),
@@ -119,7 +120,7 @@ function parPilotGhost(): Ghost {
 }
 let trail: number[] = []
 let holding = false
-let aimFrom: {x: number; y: number} | undefined
+let aimFrom: {x: number; y: number; furthest: number} | undefined
 let aim = {lx: 0, ly: 0}
 let acc = 0
 let last = 0
@@ -314,7 +315,11 @@ function reset(): void {
   hud.rival.className = 'sub rival'
   hud.rival.textContent = rival ? `vs ${pilotName(rival)}` : ''
   mode = 'aim'
+  const focusThrow = hud.card.contains(document.activeElement)
   hud.card.hidden = true
+  hud.throw.hidden = false
+  if (focusThrow) hud.throw.focus({preventScroll: true})
+  hud.hint.classList.add('aiming')
   hud.hint.textContent = throwHint()
   hud.hint.hidden = false
   hud.time.textContent = formatTime(0)
@@ -325,12 +330,19 @@ function launch(): void {
   const {course} = dailyCourse(day)
   flight = new Flight(course, aim.lx, aim.ly)
   mode = 'flying'
-  hud.hint.textContent = 'Hold to climb, let go to glide'
+  hud.throw.hidden = true
+  hud.hint.classList.remove('aiming')
+  hud.hint.textContent = 'Hold the sky to climb · release to glide'
   sfx.whoosh()
   if (!reduceMotion) spawnBurst(scraps, flight.x, flight.y, paper, 12, 140)
-  setTimeout(() => {
-    if (mode === 'flying') hud.hint.hidden = true
-  }, 2500)
+}
+
+function quickThrow(): void {
+  if (mode !== 'aim') return
+  sfx.unlock()
+  aimFrom = undefined
+  aim = {...coachedThrow}
+  launch()
 }
 
 function stepAll(): void {
@@ -562,6 +574,7 @@ function loop(now: number): void {
       stepAll()
     }
     hud.time.textContent = formatTime(flight.frame)
+    if (!hud.hint.hidden && flight.frame >= 2.5 * fps) hud.hint.hidden = true
     if (flight.frame % 6 === 0) renderLead()
   }
   if (!reduceMotion) stepScraps(scraps, dt)
@@ -695,23 +708,26 @@ function resize(): void {
 
 function press(x: number, y: number): void {
   sfx.unlock()
-  if (mode === 'aim') aimFrom = {x, y}
+  if (mode === 'aim') aimFrom = {x, y, furthest: 0}
   else if (mode === 'flying') holding = true
+}
+
+function updateAim(
+  from: NonNullable<typeof aimFrom>,
+  x: number,
+  y: number,
+): number {
+  const dx = x - from.x
+  const dy = y - from.y
+  const distance = Math.hypot(dx, dy)
+  from.furthest = Math.max(from.furthest, distance)
+  aim = dragAim(dx, dy, Math.min(canvas.clientWidth, canvas.clientHeight))
+  return distance
 }
 
 function move(x: number, y: number): void {
   if (mode !== 'aim' || !aimFrom) return
-  const k =
-    maxLaunch / (Math.min(canvas.clientWidth, canvas.clientHeight) * 0.35)
-  const lx = Math.max(
-    -maxLaunch,
-    Math.min(maxLaunch, Math.round((x - aimFrom.x) * k)),
-  )
-  const ly = Math.max(
-    -maxLaunch,
-    Math.min(maxLaunch, Math.round((y - aimFrom.y) * k)),
-  )
-  aim = {lx, ly}
+  updateAim(aimFrom, x, y)
 }
 
 function release(x?: number, y?: number, cancel = false): void {
@@ -722,11 +738,8 @@ function release(x?: number, y?: number, cancel = false): void {
       aim = {lx: 0, ly: 0}
       return
     }
-    const thrown = resolveThrow(
-      aim.lx,
-      aim.ly,
-      Math.hypot(x - from.x, y - from.y),
-    )
+    const distance = updateAim(from, x, y)
+    const thrown = resolveThrow(aim.lx, aim.ly, distance, from.furthest)
     if (thrown) {
       aim = thrown
       launch()
@@ -738,17 +751,15 @@ function release(x?: number, y?: number, cancel = false): void {
 }
 
 bindFlightPointer(canvas, {press, move, release})
+hud.throw.addEventListener('click', quickThrow)
 canvas.addEventListener('contextmenu', ev => ev.preventDefault())
 window.addEventListener('keydown', ev => {
   if (ev.repeat) return
   const onButton = ev.target instanceof HTMLButtonElement
   if ((ev.code === 'Space' && !onButton) || ev.code === 'ArrowUp') {
     ev.preventDefault()
-    sfx.unlock()
-    if (mode === 'aim') {
-      aim = {...coachedThrow}
-      launch()
-    } else if (mode === 'flying') holding = true
+    if (mode === 'aim') quickThrow()
+    else if (mode === 'flying') holding = true
     else if (mode === 'done' && performance.now() - doneAt > 600) reset()
   }
 })
@@ -871,8 +882,8 @@ function throwHint(): string {
     navigator.maxTouchPoints > 0 ||
     window.innerWidth <= 480
   return touch
-    ? 'Tap to throw. Drag back to aim.'
-    : 'Tap to throw, drag back to aim, or press Space'
+    ? 'Drag left on the sky to aim your own throw'
+    : 'Press Space to throw, or drag left on the sky to aim'
 }
 
 function renderNext(): void {
