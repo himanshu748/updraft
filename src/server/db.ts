@@ -1,8 +1,10 @@
 import {redis} from '@devvit/web/server'
 import type {T3} from '@devvit/web/shared'
 import type {BoardEntry, Ghost} from '../shared/api.ts'
-import {addDays, type DayKey} from '../shared/day.ts'
+import {dailyCourse} from '../shared/bot.ts'
+import {addDays, type DayKey, mondayOf} from '../shared/day.ts'
 import {isValidInput, type RunInput} from '../shared/sim.ts'
+import {weekPoints, weekScore} from '../shared/week.ts'
 
 const boardKey = (day: DayKey): string => `board:${day}`
 const runsKey = (day: DayKey): string => `runs:${day}`
@@ -10,6 +12,8 @@ const flightsKey = (day: DayKey): string => `flights:${day}`
 const streakKey = (user: string): string => `streak:${user}`
 const dayPostKey = (day: DayKey): string => `post:${day}`
 const sharesKey = (day: DayKey): string => `shares:${day}`
+const weekKey = (monday: DayKey): string => `week:${monday}`
+const joinedKey = 'joined'
 
 export async function dbBest(
   day: DayKey,
@@ -77,6 +81,62 @@ export async function dbSlowerThan(
 export async function dbBoard(day: DayKey, n: number): Promise<BoardEntry[]> {
   const rows = await redis.zRange(boardKey(day), 0, n - 1, {by: 'rank'})
   return rows.map((r, i) => ({rank: i + 1, name: r.member, frames: r.score}))
+}
+
+/** Recomputes one player's weekly score from that week's saved daily bests. */
+export async function dbRefreshWeek(day: DayKey, user: string): Promise<void> {
+  const monday = mondayOf(day)
+  const days = Array.from({length: 7}, (_, i) => addDays(monday, i))
+  const bests = await Promise.all(days.map(d => dbBest(d, user)))
+  const pars = days.map(d => dailyCourse(d).par)
+  const scored = weekScore(bests, pars)
+  await dbSetWeek(monday, user, scored.score)
+}
+
+export async function dbSetWeek(
+  monday: DayKey,
+  user: string,
+  score: number,
+): Promise<void> {
+  await redis.zAdd(weekKey(monday), {member: user, score})
+}
+
+/** Highest-scoring weekly standings, one-based. */
+export async function dbWeekBoard(
+  monday: DayKey,
+  n: number,
+): Promise<{rank: number; name: string; points: number}[]> {
+  const rows = await redis.zRange(weekKey(monday), 0, n - 1, {
+    by: 'rank',
+    reverse: true,
+  })
+  return rows.map((r, i) => ({
+    rank: i + 1,
+    name: r.member,
+    points: weekPoints(r.score),
+  }))
+}
+
+export async function dbWeekRank(
+  monday: DayKey,
+  user: string,
+): Promise<{rank: number; points: number} | undefined> {
+  const key = weekKey(monday)
+  const [score, lowRank, count] = await Promise.all([
+    redis.zScore(key, user),
+    redis.zRank(key, user),
+    redis.zCard(key),
+  ])
+  if (score === undefined || lowRank === undefined) return undefined
+  return {rank: count - lowRank, points: weekPoints(score)}
+}
+
+export async function dbSetJoined(user: string): Promise<void> {
+  await redis.hSet(joinedKey, {[user]: '1'})
+}
+
+export async function dbJoined(user: string): Promise<boolean> {
+  return (await redis.hGet(joinedKey, user)) === '1'
 }
 
 function decodeReplay(json: string | null | undefined): RunInput | undefined {

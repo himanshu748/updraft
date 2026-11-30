@@ -21,7 +21,7 @@ race your best ghost or the fastest pilots on the day's course.
 
 You can fly as a guest. Sign in to save your time and ghost. See the [mobile judge check](docs/development.md#mobile-judge-check) for the expected guest flow and the evidence still needed on Reddit.
 Your finish time appears immediately. The leaderboard waits for the server to replay your flight.
-After your run, check the splits to see where you gained or lost time. Race your personal best, the par pilot, or a pilot from the leaderboard next.
+After your run, check the splits to see where you gained or lost time. Race your personal best, the par pilot, or a pilot from the leaderboard next. Daily medals build the weekly standings from Monday through Sunday, and signed-in pilots can join the subreddit from the result card.
 
 ## How it uses Devvit
 

@@ -11,6 +11,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type JoinRsp,
   medalFor,
   type RunReq,
   type RunRsp,
@@ -24,6 +25,7 @@ import {
   dayKey,
   formatTime,
   isDayKey,
+  mondayOf,
   prettyDay,
 } from '../shared/day.ts'
 import {isValidInput, simulate} from '../shared/sim.ts'
@@ -39,18 +41,23 @@ import {
   dbFlights,
   dbGhosts,
   dbInput,
+  dbJoined,
   dbMarkFinished,
   dbPlayers,
   dbRank,
+  dbRefreshWeek,
   dbReleaseDayPost,
   dbReleaseShare,
   dbSaveRun,
   dbSetDayPost,
   dbSetFlairDay,
+  dbSetJoined,
   dbSetShare,
   dbShare,
   dbSlowerThan,
   dbStreak,
+  dbWeekBoard,
+  dbWeekRank,
 } from './db.ts'
 
 const ghostCount = 24
@@ -117,6 +124,9 @@ async function route(
       case Endpoint.Share:
         rsp = await routeShare(await readJson<ShareReq>(reqMsg))
         break
+      case Endpoint.Join:
+        rsp = await routeJoin()
+        break
       case Endpoint.OnMenuNewPost:
         rsp = await routeMenuNewPost()
         break
@@ -157,6 +167,16 @@ async function routeDay(): Promise<DayRsp> {
     console.warn('ghost replays unavailable')
     return []
   })
+  const monday = mondayOf(day)
+  const week = await Promise.all([
+    dbWeekBoard(monday, 5),
+    user ? dbWeekRank(monday, user) : Promise.resolve(undefined),
+  ])
+    .then(([board, me]) => ({board, me: me ?? null}))
+    .catch((err: unknown) => {
+      console.warn(`weekly standings unavailable; ${err}`)
+      return null
+    })
   let me: DayRsp['me'] = null
   let myComment: string | null = null
   if (user) {
@@ -201,6 +221,13 @@ async function routeDay(): Promise<DayRsp> {
     me,
     myComment,
     streak: user ? await dbStreak(user, today).catch(unavailableStreak) : 0,
+    week,
+    joined: user
+      ? await dbJoined(user).catch((err: unknown) => {
+          console.warn(`join state unavailable; ${err}`)
+          return false
+        })
+      : false,
   }
 }
 
@@ -255,6 +282,10 @@ async function routeRun(req: RunReq): Promise<RunRsp> {
           return null
         })
       : 0
+  if (improved && user)
+    await dbRefreshWeek(day, user).catch((err: unknown) => {
+      console.warn(`weekly standings write skipped; ${err}`)
+    })
   return {
     status: result.status,
     frames: result.frames,
@@ -309,6 +340,18 @@ async function syncFlair(
 async function clearLapsedFlair(today: DayKey): Promise<void> {
   for (const user of await dbFlaired())
     if ((await dbStreak(user, today)) === 0) await syncFlair(user, 0, today)
+}
+
+async function routeJoin(): Promise<JoinRsp> {
+  const user = context.username
+  if (!user) throw new HttpError(401, 'log in to join')
+  try {
+    await reddit.subscribeToCurrentSubreddit()
+  } catch {
+    throw new HttpError(502, 'could not join the subreddit')
+  }
+  await dbSetJoined(user)
+  return {joined: true}
 }
 
 async function routeShare(req: ShareReq): Promise<ShareRsp> {

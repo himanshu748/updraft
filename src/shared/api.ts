@@ -8,6 +8,7 @@ export type ErrorRsp = {error: string; status: number}
 export type Medal = 'gold' | 'silver' | 'bronze' | 'none'
 
 export type BoardEntry = {rank: number; name: string; frames: number}
+export type WeekEntry = {rank: number; name: string; points: number}
 export type Ghost = {name: string; frames: number; input: RunInput}
 
 /** Everything a post needs to render: its day, the board and ghosts to race. */
@@ -30,6 +31,12 @@ export type DayRsp = {
   myComment: string | null
   /** Null when the streak could not be confirmed. */
   streak: number | null
+  /** Null when the weekly standings could not be read. */
+  week: {
+    board: WeekEntry[]
+    me: {rank: number; points: number} | null
+  } | null
+  joined: boolean
 }
 
 export type RunReq = {day: DayKey; input: RunInput}
@@ -54,12 +61,14 @@ export type RunRsp = {
 export type ShareReq = {day: DayKey}
 /** `existing` when your best was already commented, so nothing new was posted. */
 export type ShareRsp = {commentUrl: string; existing: boolean}
+export type JoinRsp = {joined: true}
 
 export type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]
 export const Endpoint = {
   Day: 'api/day',
   Run: 'api/run',
   Share: 'api/share',
+  Join: 'api/join',
   OnAppInstall: 'internal/on/app/install',
   OnMenuNewPost: 'internal/on/menu/new-post',
   OnDailyPost: 'internal/scheduler/daily-post',
@@ -69,6 +78,7 @@ export const EndpointMethod = {
   [Endpoint.Day]: 'GET',
   [Endpoint.Run]: 'POST',
   [Endpoint.Share]: 'POST',
+  [Endpoint.Join]: 'POST',
   [Endpoint.OnAppInstall]: 'POST',
   [Endpoint.OnMenuNewPost]: 'POST',
   [Endpoint.OnDailyPost]: 'POST',

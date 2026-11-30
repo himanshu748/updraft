@@ -21,7 +21,7 @@ import {
   maxLaunch,
   type RunInput,
 } from '../shared/sim.ts'
-import {fetchDay, postRun, postShare} from './fetch.ts'
+import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {bindFlightPointer} from './pointer.ts'
 import {
@@ -69,9 +69,11 @@ const hud = {
   verification: $('verification'),
   again: $<HTMLButtonElement>('again'),
   share: $<HTMLButtonElement>('share'),
+  join: $<HTMLButtonElement>('join'),
   login: $<HTMLButtonElement>('login'),
   mute: $<HTMLButtonElement>('mute'),
   board: $('board'),
+  weekBoard: $('week-board'),
   boardHint: $('board-hint'),
   rival: $('rival'),
   personalRival: $<HTMLButtonElement>('personal-rival'),
@@ -214,6 +216,7 @@ function renderBoard(): void {
     }),
   )
   hud.boardHint.hidden = !rows.some(r => canRace(r.name))
+  renderWeek()
   if (!rows.length) {
     const empty = document.createElement('li')
     empty.className = 'empty'
@@ -224,6 +227,33 @@ function renderBoard(): void {
           ? 'Leaderboard unavailable. You can still fly.'
           : 'Leaderboard unavailable. You can still practice.'
     hud.board.append(empty)
+  }
+}
+
+function renderWeek(): void {
+  const week = info?.week
+  const rows = [...(week?.board ?? [])]
+  if (week?.me && info?.username && !rows.some(r => r.rank === week.me?.rank))
+    rows.push({...week.me, name: info.username})
+  hud.weekBoard.replaceChildren(
+    ...rows.map(r => {
+      const li = document.createElement('li')
+      if (r.name === info?.username) li.className = 'me'
+      const row = document.createElement('div')
+      row.className = 'row'
+      row.innerHTML = `<b>${r.rank}</b><span></span><i>${r.points} pts</i>`
+      ;(row.children[1] as HTMLElement).textContent = `u/${r.name}`
+      li.append(row)
+      return li
+    }),
+  )
+  if (!rows.length) {
+    const empty = document.createElement('li')
+    empty.className = 'empty'
+    empty.textContent = week
+      ? 'No points yet this week'
+      : 'Weekly standings unavailable.'
+    hud.weekBoard.append(empty)
   }
 }
 
@@ -501,6 +531,14 @@ function showCard(
   const loggedIn = Boolean(info?.username)
   hud.share.hidden = pending || !loggedIn || !(rsp?.best ?? info?.me)
   renderShare()
+  hud.join.hidden = pending || !loggedIn || Boolean(info?.joined)
+  if (!hud.join.hidden) {
+    hud.join.disabled = false
+    const sub = context?.subredditName
+    hud.join.textContent = sub
+      ? `Join r/${sub} for tomorrow's race`
+      : "Join for tomorrow's race"
+  }
   hud.login.hidden = !canSubmit || loggedIn || !ok
   const opening = hud.card.hidden
   hud.card.hidden = false
@@ -776,6 +814,20 @@ hud.share.addEventListener('click', async () => {
     renderShare()
   }
 })
+
+hud.join.addEventListener('click', async () => {
+  hud.join.disabled = true
+  try {
+    await postJoin()
+    if (info) info.joined = true
+    hud.join.textContent = 'Joined'
+    toast("Joined for tomorrow's race")
+  } catch (err) {
+    hud.join.disabled = false
+    toast(`Couldn't join: ${err instanceof Error ? err.message : err}`)
+  }
+})
+
 function setSound(on: boolean): void {
   sfx.on = on
   hud.mute.textContent = on ? '🔊' : '🔇'

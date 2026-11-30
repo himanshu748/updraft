@@ -10,7 +10,7 @@ Paper planes are the universal lobby-game — everyone has thrown one, everyone 
 
 Every day at 00:01 UTC, a scheduled job posts a new wind course to the subreddit. The date seeds a course with thermals, wind bands, boost rings, and drifting balloons. Slingshot your plane, surf thermals for height, thread rings for speed, dodge balloons, and reach the finish gate fast. Gold, silver, and bronze pars come from the course itself.
 
-Today's fastest pilots and your own best run fly alongside you as ghosts. Older posts retain their course and leaderboard. Daily results show your rank, streak, and how much of the field you beat. You can fly as a guest or sign in to save your time and ghost and share a result in the comments.
+Today's fastest pilots and your own best run fly alongside you as ghosts. Older posts retain their course and leaderboard. Daily results show your rank, streak, and how much of the field you beat. Medals build weekly standings from Monday through Sunday, with total time breaking ties. You can fly as a guest or sign in to save your time and ghost and share a result in the comments.
 
 ## How we built it
 
@@ -28,7 +28,7 @@ The ghost race is real. Not a replay of positions — a replay of inputs, verifi
 
 ## What's next for Updraft
 
-Head-to-head ghost challenges in comments, weekly championship courses, community-designed courses.
+Head-to-head ghost challenges in comments, championship seasons, community-designed courses.
 
 ## Built with
 

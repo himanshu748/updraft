@@ -7,13 +7,15 @@ import {
   type DayRsp,
   Endpoint,
   type ErrorRsp,
+  type JoinRsp,
   type RunRsp,
   type ShareRsp,
 } from '../shared/api.ts'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
-import {addDays, dayKey} from '../shared/day.ts'
+import {addDays, dayKey, mondayOf} from '../shared/day.ts'
 import {type RunInput, simulate} from '../shared/sim.ts'
-import {dbBest, dbInput, dbSaveRun} from './db.ts'
+import {weekScore} from '../shared/week.ts'
+import {dbBest, dbInput, dbSaveRun, dbSetWeek, dbWeekBoard} from './db.ts'
 import {installMemoryRedis} from './memoryRedis.ts'
 import {onReq} from './server.ts'
 
@@ -84,6 +86,10 @@ const best = (day: string): RunInput => autopilot(dailyCourse(day).course)
 /** Same route as the autopilot but releasing late, so it lands a slower (or no) time. */
 function slower(input: RunInput): RunInput {
   return {...input, lx: input.lx + 30}
+}
+
+async function finish(user: string, day: string, input: RunInput = best(day)) {
+  return call<RunRsp>(Endpoint.Run, {user, day, body: {day, input}})
 }
 
 test('a fresh post has an empty board and the day course par', async () => {
@@ -706,3 +712,146 @@ for (const stat of ['personal best', 'rank'] as const) {
     assert.deepEqual(await dbInput(today, user), input)
   })
 }
+
+test('weekly points replace same-day improvements and add across days', async () => {
+  const monday = '2026-10-05'
+  const tuesday = '2026-10-06'
+  const user = 'weekly-score-user'
+  const slowInput = {...best(monday), lx: best(monday).lx + 40}
+  const slowResult = simulate(dailyCourse(monday).course, slowInput)
+  assert.equal(slowResult.status, 'finished')
+  const slow = await finish(user, monday, slowInput)
+  assert.equal(slow.json.improved, true)
+  const first = await redis.zScore(`week:${monday}`, user)
+  assert.ok(first !== undefined)
+
+  const fastInput = best(monday)
+  const fastResult = simulate(dailyCourse(monday).course, fastInput)
+  const fast = await finish(user, monday, fastInput)
+  assert.equal(fast.json.improved, true)
+  const expectedOne = weekScore(
+    [
+      fastResult.frames,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ],
+    Array.from({length: 7}, (_, i) => dailyCourse(addDays(monday, i)).par),
+  )
+  assert.equal(await redis.zScore(`week:${monday}`, user), expectedOne.score)
+
+  await finish(user, tuesday)
+  const tuesdayFrames = simulate(
+    dailyCourse(tuesday).course,
+    best(tuesday),
+  ).frames
+  const expectedTwo = weekScore(
+    [
+      fastResult.frames,
+      tuesdayFrames,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ],
+    Array.from({length: 7}, (_, i) => dailyCourse(addDays(monday, i)).par),
+  )
+  assert.equal(await redis.zScore(`week:${monday}`, user), expectedTwo.score)
+  assert.equal(expectedTwo.points, 6)
+})
+
+test('weekly ties break toward less total time', async () => {
+  const monday = '2026-10-12'
+  const par = {gold: 100, silver: 120, bronze: 150}
+  await dbSetWeek(monday, 'weekly-slow', weekScore([100], [par]).score)
+  await dbSetWeek(monday, 'weekly-fast', weekScore([90], [par]).score)
+  const board = await dbWeekBoard(monday, 2)
+  assert.deepEqual(
+    board.map(row => row.name),
+    ['weekly-fast', 'weekly-slow'],
+  )
+  assert.deepEqual(
+    board.map(row => row.points),
+    [4, 4],
+  )
+})
+
+test('a weekly write failure still returns the saved run', async () => {
+  const day = '2026-10-19'
+  const user = 'weekly-write-failure'
+  const zAdd = redis.zAdd
+  redis.zAdd = async (key, ...members) => {
+    if (key === `week:${mondayOf(day)}`) throw Error('weekly write failed')
+    return zAdd(key, ...members)
+  }
+  try {
+    const rsp = await finish(user, day)
+    assert.equal(rsp.status, 200)
+    assert.equal(rsp.json.saved, true)
+    assert.equal(rsp.json.improved, true)
+  } finally {
+    redis.zAdd = zAdd
+  }
+})
+
+test('DayRsp weekly shape includes a player outside the top five', async () => {
+  const monday = '2026-10-26'
+  const day = '2026-10-28'
+  const par = {gold: 100, silver: 120, bronze: 150}
+  for (let i = 1; i <= 5; i++)
+    await dbSetWeek(
+      monday,
+      `weekly-leader-${i}`,
+      weekScore([100 + i], [par]).score,
+    )
+  await dbSetWeek(monday, 'weekly-outsider', weekScore([160], [par]).score)
+  const rsp = await call<DayRsp>(Endpoint.Day, {user: 'weekly-outsider', day})
+  assert.equal(rsp.status, 200)
+  assert.equal(rsp.json.week?.board.length, 5)
+  assert.equal(
+    rsp.json.week?.board.some(row => row.name === 'weekly-outsider'),
+    false,
+  )
+  assert.deepEqual(rsp.json.week?.me, {rank: 6, points: 1})
+})
+
+test('join requires a signed-in user and records success idempotently', async () => {
+  const subscribe = reddit.subscribeToCurrentSubreddit.bind(reddit)
+  let calls = 0
+  reddit.subscribeToCurrentSubreddit = async () => {
+    calls++
+  }
+  try {
+    const signedOut = await call<ErrorRsp>(Endpoint.Join, {body: {}})
+    assert.equal(signedOut.status, 401)
+    const user = 'join-success-user'
+    const first = await call<JoinRsp>(Endpoint.Join, {user, body: {}})
+    assert.equal(first.status, 200)
+    assert.deepEqual(first.json, {joined: true})
+    assert.equal(await redis.hGet('joined', user), '1')
+    const second = await call<JoinRsp>(Endpoint.Join, {user, body: {}})
+    assert.equal(second.status, 200)
+    assert.equal(calls, 2)
+  } finally {
+    reddit.subscribeToCurrentSubreddit = subscribe
+  }
+})
+
+test('join failure does not record the user', async () => {
+  const subscribe = reddit.subscribeToCurrentSubreddit.bind(reddit)
+  reddit.subscribeToCurrentSubreddit = async () => {
+    throw Error('subscribe failed')
+  }
+  try {
+    const user = 'join-failure-user'
+    const rsp = await call<ErrorRsp>(Endpoint.Join, {user, body: {}})
+    assert.equal(rsp.status, 502)
+    assert.equal(await redis.hGet('joined', user), undefined)
+  } finally {
+    reddit.subscribeToCurrentSubreddit = subscribe
+  }
+})
