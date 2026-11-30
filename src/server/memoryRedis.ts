@@ -60,9 +60,10 @@ export function installMemoryRedis(redis: Redis): () => void {
       const all = sorted(k)
       if (opts?.by === 'score')
         return all.filter(e => e.score >= num(start) && e.score <= num(stop))
+      const ranked = opts?.reverse ? [...all].reverse() : all
       const s = Number(start)
       const e = Number(stop)
-      return all.slice(s, e < 0 ? all.length + e + 1 : e + 1)
+      return ranked.slice(s, e < 0 ? ranked.length + e + 1 : e + 1)
     },
     watch: async (...keys) => {
       const before = keys.map(key => revisions.get(key))

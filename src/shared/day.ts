@@ -21,6 +21,11 @@ export function weekday(day: DayKey): number {
   return new Date(`${day}T00:00:00Z`).getUTCDay()
 }
 
+/** Monday of the UTC week containing `day`. */
+export function mondayOf(day: DayKey): DayKey {
+  return addDays(day, -((weekday(day) + 6) % 7))
+}
+
 export function prettyDay(day: DayKey): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'short',

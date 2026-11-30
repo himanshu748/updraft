@@ -1,7 +1,9 @@
 import {
   type DayRsp,
   Endpoint,
+  EndpointMethod,
   type ErrorRsp,
+  type JoinRsp,
   type RunReq,
   type RunRsp,
   type ShareReq,
@@ -13,10 +15,11 @@ async function call<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  const method = EndpointMethod[endpoint]
   const rsp = await fetch(`/${endpoint}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     headers:
-      body === undefined ? undefined : {'Content-Type': 'application/json'},
+      method === 'POST' ? {'Content-Type': 'application/json'} : undefined,
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   })
@@ -47,3 +50,5 @@ export const postRun = (req: RunReq): Promise<RunRsp> =>
   callWithTimeout<RunRsp>(Endpoint.Run, 8000, req)
 export const postShare = (req: ShareReq): Promise<ShareRsp> =>
   callWithTimeout<ShareRsp>(Endpoint.Share, 8000, req)
+export const postJoin = (): Promise<JoinRsp> =>
+  callWithTimeout<JoinRsp>(Endpoint.Join, 8000)

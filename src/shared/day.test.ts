@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {countdown, isDayKey, untilNextDay} from './day.ts'
+import {countdown, isDayKey, mondayOf, untilNextDay} from './day.ts'
 
 test('day keys must be real UTC calendar dates', () => {
   assert.equal(isDayKey('2028-02-29'), true)
@@ -23,4 +23,11 @@ test('countdown includes seconds until the next UTC midnight', () => {
   assert.equal(countdown(new Date('2026-11-20T23:47:30Z')), '12m 30s')
   assert.equal(countdown(new Date('2026-11-20T23:59:59.100Z')), '1s')
   assert.equal(countdown(new Date('2026-12-31T00:00:00Z')), '24h 00m 00s')
+})
+
+test('mondayOf finds the Monday of the UTC week', () => {
+  assert.equal(mondayOf('2026-11-30'), '2026-11-30')
+  assert.equal(mondayOf('2026-12-06'), '2026-11-30')
+  assert.equal(mondayOf('2026-12-07'), '2026-12-07')
+  assert.equal(mondayOf('2026-01-01'), '2025-12-29')
 })

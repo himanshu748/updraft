@@ -193,6 +193,9 @@ button[hidden] {
   justify-content: center;
   margin: 14px 0 6px;
 }
+.actions button {
+  min-height: 44px;
+}
 .race-targets {
   display: flex;
   flex-wrap: wrap;
