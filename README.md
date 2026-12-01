@@ -23,6 +23,10 @@ You can fly as a guest. Sign in to save your time and ghost. See the [mobile jud
 Your finish time appears immediately. The leaderboard waits for the server to replay your flight.
 After your run, check the splits to see where you gained or lost time. Race your personal best, the par pilot, or a pilot from the leaderboard next. Daily medals build the weekly standings from Monday through Sunday. Signed-in pilots can see seven days of their own saved finishes in the post's UTC week and can join the subreddit from the result card.
 
+Set a **personal time goal** on the results card, then try to meet it on your
+next flight. Goals are saved locally per course, work without signing in,
+and never affect medals, scores, or the leaderboard.
+
 ## How it uses Devvit
 
 Devvit Web puts the race inside a Reddit post. A scheduled job posts the daily

@@ -234,6 +234,20 @@ button[hidden] {
   background: #ffd23f;
   color: #3a2a00;
 }
+.goal-controls {
+  align-items: center;
+}
+.goal-controls input {
+  width: 5.25rem;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 0 8px;
+  font: inherit;
+}
+#goal-note {
+  margin: 4px 0;
+}
 .card h3 {
   margin: 12px 0 4px;
   font-size: 13px;
