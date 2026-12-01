@@ -1,4 +1,4 @@
-import {navigateTo} from '@devvit/web/client'
+import {context, navigateTo} from '@devvit/web/client'
 import {
   features,
   type Layout,
@@ -106,6 +106,7 @@ export function installWorkshop(): void {
     void apply(true)
   })
   post.addEventListener('click', event => {
+    if (!context) return
     try {
       navigateTo(post.href)
       event.preventDefault()
