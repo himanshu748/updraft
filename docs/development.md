@@ -33,10 +33,16 @@ The local server replay saved both at 1,157 frames (19.28 seconds).
 2. Tap **Throw** and complete a flight. The result should show your finish time. A guest result stays local. Sign in if you want to save a time or ghost to Reddit.
 3. If the inline player is unavailable, use the [local Devvit walkthrough](https://youtu.be/-eHnO1w_3ok) or the preview command above. Those routes use the local server. Track native mobile evidence in [issue #30](https://github.com/himanshu748/updraft/issues/30).
 
+For builds with the expanded game's **Throw plane** button, check that tapping it
+launches the plane, touching and holding the sky climbs, and **Fly again**
+restores the launch control. A left drag still sets the launch angle; returning
+the drag to its starting point before lifting your finger should not launch.
+
 ## How the race works
 
-Drag back from the plane and release to throw. Hold to pitch up and release to
-glide. Space and Up Arrow work as keyboard controls. Thermals provide lift, rings
+Use **Throw plane** for a ready-made launch, or drag back to the left across the
+sky and release to set your own aim. Hold to pitch up and release to glide.
+Space and Up Arrow work as keyboard controls. Thermals provide lift, rings
 give a boost, and balloons slow the plane down. Each course has bronze, silver
 and gold times.
 

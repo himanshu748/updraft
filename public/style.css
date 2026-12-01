@@ -130,6 +130,20 @@ button.icon {
   text-align: center;
   pointer-events: none;
 }
+.launch {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(5%, env(safe-area-inset-bottom, 0px)) + 6px);
+  transform: translateX(-50%);
+  min-width: 9rem;
+  min-height: 48px;
+}
+.launch.primary:active {
+  transform: translate(-50%, 2px);
+}
+.hint.aiming {
+  bottom: calc(max(5%, env(safe-area-inset-bottom, 0px)) + 66px);
+}
 .card[hidden],
 .hint[hidden],
 button[hidden] {
