@@ -13,7 +13,38 @@ const streakKey = (user: string): string => `streak:${user}`
 const dayPostKey = (day: DayKey): string => `post:${day}`
 const sharesKey = (day: DayKey): string => `shares:${day}`
 const weekKey = (monday: DayKey): string => `week:${monday}`
+const communityWeekKey = (day: DayKey, kind: 'finishes' | 'challenges') =>
+  `community-week:${mondayOf(day)}:${kind}`
 const joinedKey = 'joined'
+
+export function dbRecordCommunityFinish(day: DayKey, id: string) {
+  return redis.zIncrBy(communityWeekKey(day, 'finishes'), id, 1)
+}
+
+export function dbRecordCommunityChallenge(
+  now: Date,
+  postId: T3,
+  courseId: string,
+) {
+  return redis.zAdd(
+    communityWeekKey(now.toISOString().slice(0, 10), 'challenges'),
+    {
+      member: `${postId}:${courseId}`,
+      score: now.getTime(),
+    },
+  )
+}
+
+export function dbCommunityWeek(
+  day: DayKey,
+  kind: 'finishes' | 'challenges',
+  offset: number,
+) {
+  return redis.zRange(communityWeekKey(day, kind), offset, offset + 9, {
+    by: 'rank',
+    reverse: true,
+  })
+}
 
 export async function dbBest(
   day: DayKey,

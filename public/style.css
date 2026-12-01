@@ -399,8 +399,17 @@ button[hidden] {
   background: rgba(14, 22, 44, 0.55);
   backdrop-filter: blur(6px);
 }
-#featured-course[hidden] {
+#featured-course[hidden],
+#community-recap[hidden] {
   display: none;
+}
+#community-recap :is(ol, ul) {
+  margin: 0;
+  padding-inline-start: 1.3em;
+  text-align: start;
+}
+#community-recap a {
+  color: inherit;
 }
 .brand {
   font-size: 15px;

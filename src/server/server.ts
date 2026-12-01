@@ -8,6 +8,7 @@ import type {
 } from '@devvit/web/shared'
 import {
   type CheckCourseRsp,
+  type CommunityRecap,
   type DayRsp,
   Endpoint,
   EndpointMethod,
@@ -37,6 +38,7 @@ import {
   isDayKey,
   mondayOf,
   prettyDay,
+  weekday,
 } from '../shared/day.ts'
 import {isValidInput, simulate} from '../shared/sim.ts'
 import {
@@ -44,6 +46,7 @@ import {
   dbBoard,
   dbClaimDayPost,
   dbClaimShare,
+  dbCommunityWeek,
   dbCountFlight,
   dbDayPost,
   dbFlairDay,
@@ -55,6 +58,8 @@ import {
   dbMarkFinished,
   dbPlayers,
   dbRank,
+  dbRecordCommunityChallenge,
+  dbRecordCommunityFinish,
   dbRefreshWeek,
   dbReleaseDayPost,
   dbReleaseShare,
@@ -367,6 +372,59 @@ async function readFeaturedCourse(id: string | undefined) {
   if (record) return JSON.parse(record) as CommunityCourse
 }
 
+async function isVisibleCommunityPost(postId: `t3_${string}`) {
+  const post = await reddit.getPostById(postId).catch(() => undefined)
+  return Boolean(
+    post &&
+      post.subredditName.toLowerCase() === featuredSubreddit &&
+      !post.removed &&
+      !post.spam &&
+      !post.removedByCategory,
+  )
+}
+
+async function recapEntries<T>(
+  day: DayKey,
+  kind: 'finishes' | 'challenges',
+  resolve: (member: string, score: number) => Promise<T | undefined>,
+): Promise<T[]> {
+  const entries: T[] = []
+  for (let offset = 0; entries.length < 3; offset += 10) {
+    const rows = await dbCommunityWeek(day, kind, offset)
+    for (const {member, score} of rows) {
+      const item = await resolve(member, score)
+      if (item !== undefined) entries.push(item)
+      if (entries.length === 3) break
+    }
+    if (rows.length < 10) break
+  }
+  return entries
+}
+
+async function communityRecap(
+  day: DayKey,
+): Promise<CommunityRecap | undefined> {
+  if (!featureEnabled() || weekday(day) !== 0) return
+  const [courses, challenges] = await Promise.all([
+    recapEntries(day, 'finishes', async (id, finishes) => {
+      const course = await readFeaturedCourse(id)
+      if (course) return {title: course.layout.title, finishes}
+    }),
+    recapEntries(day, 'challenges', async member => {
+      const [postId, id] = member.split(':')
+      const challengePostId = postId && coursePostId(postId)
+      if (!challengePostId) return
+      const course = await readFeaturedCourse(id)
+      if (course && (await isVisibleCommunityPost(challengePostId)))
+        return {
+          title: course.layout.title,
+          url: `https://www.reddit.com/r/${featuredSubreddit}/comments/${challengePostId.slice(3)}/`,
+        }
+    }),
+  ])
+  return {start: mondayOf(day), end: day, courses, challenges}
+}
+
 async function configuredFeaturedCourse(): Promise<
   CommunityCourse | undefined
 > {
@@ -377,15 +435,7 @@ async function configuredFeaturedCourse(): Promise<
   const course = await readFeaturedCourse(
     await redis.get(`community-post:${postId}`),
   )
-  if (!course) return
-  const post = await reddit.getPostById(postId)
-  if (
-    post.subredditName.toLowerCase() === featuredSubreddit &&
-    !post.removed &&
-    !post.spam &&
-    !post.removedByCategory
-  )
-    return course
+  if (course && (await isVisibleCommunityPost(postId))) return course
 }
 
 async function featuredCommunity(): Promise<CommunityCourse | undefined> {
@@ -486,6 +536,10 @@ async function publishChallenge(
     },
     postData: {challenge: id},
   })
+  if (post.id)
+    await dbRecordCommunityChallenge(new Date(), post.id, community.id).catch(
+      err => console.warn('weekly challenge index unavailable:', err),
+    )
   return {url: post.url}
 }
 
@@ -546,6 +600,10 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
   const today = dayKey()
   const user = context.username ?? null
   const {par} = dailyCourse(day)
+  const recap = communityRecap(day).catch(err => {
+    console.warn('community recap unavailable:', err)
+    return undefined
+  })
   const feature = await featuredCommunity()
     .then(async course => {
       if (!course) return
@@ -614,8 +672,10 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
       console.warn('personal result unavailable:', error)
     }
   }
+  const summary = await recap
   return {
     ...(feature ? {featured: feature} : {}),
+    ...(summary ? {communityRecap: summary} : {}),
     day,
     today,
     username: user,
@@ -709,6 +769,11 @@ async function routeRun(req: RunReq): Promise<RunRsp> {
       user ? dbBest(key, user) : undefined,
       user ? dbRank(key, user) : undefined,
       dbPlayers(key),
+      saved && featureEnabled()
+        ? dbRecordCommunityFinish(dayKey(), community.id).catch(err =>
+            console.warn('weekly community finish index unavailable:', err),
+          )
+        : undefined,
     ])
     return {
       status: result.status,
