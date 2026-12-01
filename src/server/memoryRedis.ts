@@ -32,10 +32,13 @@ export function installMemoryRedis(redis: Redis): () => void {
     set: async (k, v, options) => {
       if (options?.nx && strings.has(k)) return ''
       strings.set(k, v)
+      revisions.set(k, (revisions.get(k) ?? 0) + 1)
       return 'OK'
     },
     del: async (...keys) => {
-      for (const key of keys) strings.delete(key)
+      for (const key of keys)
+        if (strings.delete(key))
+          revisions.set(key, (revisions.get(key) ?? 0) + 1)
     },
     incrBy: async (k, n) => {
       const v = Number(strings.get(k) ?? 0) + n
@@ -71,12 +74,16 @@ export function installMemoryRedis(redis: Redis): () => void {
     },
     watch: async (...keys) => {
       const before = keys.map(key => revisions.get(key))
-      const commands: (() => Promise<number>)[] = []
+      const commands: (() => Promise<unknown>)[] = []
       const tx: Pick<
         Transaction,
-        'multi' | 'zAdd' | 'hSet' | 'exec' | 'discard' | 'unwatch'
+        'multi' | 'zAdd' | 'hSet' | 'del' | 'exec' | 'discard' | 'unwatch'
       > = {
         multi: async () => {},
+        del: async (...keys) => {
+          commands.push(() => redis.del(...keys))
+          return tx as Transaction
+        },
         zAdd: async (key, ...members) => {
           commands.push(() => redis.zAdd(key, ...members))
           return tx as Transaction

@@ -21,6 +21,7 @@ import {
 import {autopilot, dailyCourse} from '../shared/bot.ts'
 import {
   authoredCourse,
+  courseDesigner,
   type Layout,
   starterSectors,
 } from '../shared/community.ts'
@@ -186,6 +187,197 @@ test('the CLI setting features an existing same-subreddit course and falls back 
   }
 })
 
+test('scheduled curation retires only mapped local courses and publishes one verified app showcase', async () => {
+  const getSetting = settings.get
+  const getPost = reddit.getPostById
+  const submit = reddit.submitCustomPost
+  const values: Record<string, string> = {}
+  settings.get = (async (key: string) => values[key]) as typeof settings.get
+  const oldId = '81111111-1111-1111-1111-111111111111'
+  const retiredId = '82222222-2222-2222-2222-222222222222'
+  const foreignId = '83333333-3333-3333-3333-333333333333'
+  const showcasePost = 't3_showcase'
+  const removed: string[] = []
+  let published = 0
+  let showcaseId = ''
+  let showcaseTitle = ''
+  reddit.getPostById = (async (id: string) => {
+    assert.ok(['t3_old', 't3_foreign', 't3_already', showcasePost].includes(id))
+    return {
+      subredditName: id === 't3_foreign' ? 'other' : 'updraft_daily_dev',
+      removed: id === 't3_already' || removed.includes(id),
+      remove: async () => {
+        removed.push(id)
+      },
+    }
+  }) as unknown as typeof reddit.getPostById
+  reddit.submitCustomPost = (async (opts: Parameters<typeof submit>[0]) => {
+    assert.equal(opts.runAs, undefined)
+    assert.deepEqual(opts.textFallback, {text: 'Updraft community course'})
+    assert.doesNotMatch(
+      `${opts.title} ${JSON.stringify(opts.textFallback)}`,
+      /u\//i,
+    )
+    assert.equal(typeof opts.postData?.community, 'string')
+    showcaseId = String(opts.postData?.community)
+    showcaseTitle = opts.title
+    published++
+    return {id: showcasePost}
+  }) as unknown as typeof reddit.submitCustomPost
+  const runCuration = (subreddit?: string) =>
+    call(Endpoint.OnCourseCuration, {body: {}, subreddit})
+  try {
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(published, 0)
+    const layout: Layout = {
+      title: 'Old Course',
+      theme: 0,
+      sectors: starterSectors.map(feature => ({feature, level: 1})),
+    }
+    for (const id of [oldId, retiredId, foreignId])
+      await redis.set(
+        `community-course:${id}`,
+        JSON.stringify({id, creator: 'other-author', layout}),
+      )
+    await redis.set('community-post:t3_old', oldId)
+    await redis.set('community-post:t3_already', retiredId)
+    await redis.set('community-post:t3_foreign', foreignId)
+    await redis.set('community-featured', oldId)
+    values.featuredCoursePostId = 't3_old'
+    values.retiredCoursePostIds =
+      't3_old, t3_old, t3_already, invalid, t3_noncourse, t3_foreign'
+    values.publishShowcaseCourse = 'publish'
+    assert.equal((await runCuration('other')).status, 200)
+    assert.equal(
+      (await call<DayRsp>(Endpoint.Day)).json.featured?.courseId,
+      oldId,
+    )
+    assert.deepEqual(removed, [])
+    assert.equal(published, 0)
+    values.publishShowcaseCourse = ''
+    assert.equal((await runCuration()).status, 200)
+    values.publishShowcaseCourse = 'publish'
+    const attempts = await Promise.all([runCuration(), runCuration()])
+    assert.deepEqual(
+      attempts.map(attempt => attempt.status),
+      [200, 200],
+    )
+    assert.equal((await runCuration()).status, 200)
+    assert.deepEqual(removed, ['t3_old'])
+    assert.equal(await redis.get('community-post:t3_foreign'), foreignId)
+    assert.ok(await redis.get(`community-course:${foreignId}`))
+    assert.equal((await call<DayRsp>(Endpoint.Day)).json.featured, undefined)
+    assert.equal((await call(Endpoint.Day, {community: oldId})).status, 404)
+    assert.equal((await call(Endpoint.Day, {community: retiredId})).status, 404)
+    assert.equal(published, 1)
+    assert.equal(showcaseTitle, 'Updraft Workshop · Updraft Ridge Showcase')
+    values.featuredCoursePostId = showcasePost
+    const day = (await call<DayRsp>(Endpoint.Day)).json
+    assert.equal(day.featured?.courseId, showcaseId)
+    assert.equal(day.featured?.ghostId, 'par')
+    assert.equal(day.featured?.creator, null)
+    const course = (await call<DayRsp>(Endpoint.Day, {community: showcaseId}))
+      .json
+    assert.equal(course.community?.creator, null)
+    assert.deepEqual(course.board, [])
+    assert.deepEqual(course.ghosts, [])
+    assert.ok(course.community)
+    assert.equal(course.community.layout.sectors.length, 8)
+    const authored = authoredCourse(course.community.layout)
+    assert.equal(simulate(authored, autopilot(authored)).status, 'finished')
+  } finally {
+    settings.get = getSetting
+    reddit.getPostById = getPost
+    reddit.submitCustomPost = submit
+    await redis.del(
+      'community-post:t3_old',
+      'community-post:t3_already',
+      'community-post:t3_foreign',
+      `community-post:${showcasePost}`,
+      'community-featured',
+      'community-showcase-post',
+      `community-course:${oldId}`,
+      `community-course:${retiredId}`,
+      `community-course:${foreignId}`,
+      `community-course:${showcaseId}`,
+    )
+  }
+})
+
+test('designer credit is limited to the Updraft showcase and project owner', () => {
+  assert.equal(courseDesigner(null), 'Updraft')
+  assert.equal(courseDesigner('JhaHimanshu653'), 'u/jhahimanshu653')
+  assert.equal(courseDesigner('Sad-Magazine9819'), undefined)
+})
+
+test('showcase publication retries course storage failures and resets only a no-submit receipt', async () => {
+  const getSetting = settings.get
+  const set = redis.set
+  const submit = reddit.submitCustomPost
+  const receipt = 'community-showcase-post'
+  const postId = 't3_retried'
+  let mode = 'publish'
+  let savedKey = ''
+  let published = 0
+  let failStorage = true
+  settings.get = (async (key: string) =>
+    key === 'publishShowcaseCourse' ? mode : undefined) as typeof settings.get
+  redis.set = async (key, value, options) => {
+    if (key.startsWith('community-course:')) {
+      savedKey = key
+      if (failStorage) throw Error('Course Redis write failed')
+    }
+    return set.call(redis, key, value, options)
+  }
+  reddit.submitCustomPost = (async () => {
+    published++
+    return {id: postId}
+  }) as unknown as typeof reddit.submitCustomPost
+  const runCuration = () => call(Endpoint.OnCourseCuration, {body: {}})
+  try {
+    assert.equal((await runCuration()).status, 500)
+    assert.equal(published, 0)
+    assert.equal(await redis.get(receipt), undefined)
+    failStorage = false
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(published, 1)
+    assert.equal(await redis.get(receipt), postId)
+    mode = 'reset'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(await redis.get(receipt), postId)
+    await redis.del(`community-post:${postId}`)
+    mode = 'publish'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(
+      await redis.get(`community-post:${postId}`),
+      savedKey.split(':')[1],
+    )
+    assert.equal(published, 1)
+
+    await redis.set(receipt, 'pending')
+    mode = 'reset'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(await redis.get(receipt), 'pending')
+    await redis.del(savedKey, `community-post:${postId}`)
+    const resets = await Promise.all([runCuration(), runCuration()])
+    assert.deepEqual(
+      resets.map(result => result.status),
+      [200, 200],
+    )
+    assert.equal(await redis.get(receipt), undefined)
+    assert.equal(published, 1)
+    mode = 'publish'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(published, 2)
+    assert.equal(await redis.get(receipt), postId)
+  } finally {
+    settings.get = getSetting
+    redis.set = set
+    reddit.submitCustomPost = submit
+    await redis.del(savedKey, receipt, `community-post:${postId}`)
+  }
+})
+
 test('a verified community design publishes one race, saves isolated times, and can be removed by a post moderator', async () => {
   const layout: Layout = {
     title: 'Paper Ridge',
@@ -198,8 +390,13 @@ test('a verified community design publishes one race, saves isolated times, and 
   const getMods = reddit.getModerators
   let community = ''
   let removed = false
-  reddit.submitCustomPost = (async (opts: {postData: {community: string}}) => {
-    community = opts.postData.community
+  reddit.submitCustomPost = (async (opts: Parameters<typeof submit>[0]) => {
+    assert.deepEqual(opts.textFallback, {text: 'Updraft community course'})
+    assert.doesNotMatch(
+      `${opts.title} ${JSON.stringify(opts.textFallback)}`,
+      /u\//i,
+    )
+    community = String(opts.postData?.community)
     return {id: 't3_123', url: 'https://reddit.example/post'}
   }) as unknown as typeof reddit.submitCustomPost
   reddit.getModerators = (({username}: {username: string}) => ({
@@ -223,6 +420,15 @@ test('a verified community design publishes one race, saves isolated times, and 
         await call(Endpoint.PublishCourse, {
           user: creator,
           body: {...layout, sectors: []},
+        })
+      ).status,
+      400,
+    )
+    assert.equal(
+      (
+        await call(Endpoint.PublishCourse, {
+          user: creator,
+          body: {...layout, title: 'Race by u/other-author'},
         })
       ).status,
       400,

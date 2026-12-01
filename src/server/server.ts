@@ -26,6 +26,7 @@ import {
   type CommunityCourse,
   parseLayout,
   proveCourse,
+  starterSectors,
 } from '../shared/community.ts'
 import {
   addDays,
@@ -155,6 +156,10 @@ async function route(
       case Endpoint.OnFeatureCourse:
         rsp = await featureCommunity()
         break
+      case Endpoint.OnCourseCuration:
+        await curateCourses()
+        rsp = {}
+        break
       case Endpoint.OnAppInstall:
       case Endpoint.OnDailyPost:
         await ensureDayPost(dayKey())
@@ -182,6 +187,8 @@ function postDay(): DayKey {
 const courseKey = (id: string) => `community-course:${id}`
 const featuredKey = 'community-featured'
 const featuredSubreddit = 'updraft_daily_dev'
+const showcaseId = '93eef402-c9d8-460c-9155-d5e9cd71ba83'
+const showcaseReceipt = 'community-showcase-post'
 const featureEnabled = () =>
   context.subredditName?.toLowerCase() === featuredSubreddit
 
@@ -209,18 +216,104 @@ async function publishCommunity(body: unknown): Promise<PublishCourseRsp> {
   })
   if (reservation !== 'OK')
     throw new HttpError(429, 'You can publish one course per hour.')
-  const id = randomUUID()
-  const record: CommunityCourse = {id, creator: username, layout}
-  await redis.set(courseKey(id), JSON.stringify(record))
-  const post = await reddit.submitCustomPost({
+  const record: CommunityCourse = {id: randomUUID(), creator: username, layout}
+  await redis.set(courseKey(record.id), JSON.stringify(record))
+  const post = await submitCourse(record)
+  await redis.set(`community-post:${post.id}`, record.id)
+  return {url: post.url}
+}
+
+function submitCourse(record: CommunityCourse) {
+  const {id, layout} = record
+  return reddit.submitCustomPost({
     title: `Updraft Workshop · ${layout.title}`,
     postData: {community: id},
-    textFallback: {
-      text: `A community paper-plane race designed by u/${username}.`,
-    },
+    textFallback: {text: 'Updraft community course'},
   })
-  await redis.set(`community-post:${post.id}`, id)
-  return {url: post.url}
+}
+
+function coursePostId(value: string) {
+  const suffix = /^t3_([a-z0-9]+)$/.exec(value.trim())?.[1]
+  if (suffix) return `t3_${suffix}` as const
+}
+
+async function retireCourse(postId: `t3_${string}`) {
+  const key = `community-post:${postId}`
+  const id = await redis.get(key)
+  if (!id) return
+  const post = await reddit.getPostById(postId)
+  if (post.subredditName.toLowerCase() !== featuredSubreddit) return
+  if (!post.removed) await post.remove()
+  await redis.del(courseKey(id), key)
+  console.log(`Retired Updraft community course ${postId}`)
+}
+
+async function publishShowcase() {
+  const receipt = await redis.get(showcaseReceipt)
+  if (receipt) {
+    if (receipt !== 'pending') {
+      if (await redis.get(courseKey(showcaseId)))
+        await redis.set(`community-post:${receipt}`, showcaseId)
+    }
+    return
+  }
+  const {layout, proof} = checkCommunity({
+    title: 'Updraft Ridge Showcase',
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  })
+  const record: CommunityCourse = {id: showcaseId, creator: null, layout}
+  await redis.set(courseKey(showcaseId), JSON.stringify(record), {nx: true})
+  const claimed = await redis.set(showcaseReceipt, 'pending', {nx: true})
+  if (claimed !== 'OK') return
+  const post = await submitCourse(record)
+  console.log(
+    `Published Updraft showcase ${post.id}; test pilot finished in ${proof.bot.frames} frames`,
+  )
+  await redis.set(showcaseReceipt, post.id)
+  await redis.set(`community-post:${post.id}`, showcaseId)
+}
+
+async function resetShowcase() {
+  const key = courseKey(showcaseId)
+  const tx = await redis.watch(showcaseReceipt, key)
+  let queued = false
+  let ended = false
+  try {
+    if (
+      (await redis.get(showcaseReceipt)) !== 'pending' ||
+      (await redis.get(key))
+    )
+      return
+    await tx.multi()
+    queued = true
+    await tx.del(showcaseReceipt)
+    const result = await tx.exec()
+    ended = true
+    if (result?.length) console.log('Reset the unsubmitted Updraft showcase')
+  } finally {
+    if (!ended) {
+      if (queued) await tx.discard().catch(() => undefined)
+      else await tx.unwatch().catch(() => undefined)
+    }
+  }
+}
+
+async function curateCourses() {
+  if (!featureEnabled()) return
+  const retired = await settings.get('retiredCoursePostIds')
+  if (typeof retired === 'string') {
+    for (const value of new Set(retired.split(/[\s,]+/))) {
+      const postId = coursePostId(value)
+      if (postId)
+        await retireCourse(postId).catch(err => {
+          console.warn(`Could not retire Updraft course ${postId}; ${err}`)
+        })
+    }
+  }
+  const mode = await settings.get('publishShowcaseCourse')
+  if (mode === 'publish') await publishShowcase()
+  if (mode === 'reset') await resetShowcase()
 }
 
 async function postCommunity(): Promise<CommunityCourse | undefined> {
@@ -273,9 +366,8 @@ async function configuredFeaturedCourse(): Promise<
 > {
   const configured = await settings.get('featuredCoursePostId')
   if (typeof configured !== 'string') return
-  const suffix = /^t3_([a-z0-9]+)$/.exec(configured.trim())?.[1]
-  if (!suffix) return
-  const postId = `t3_${suffix}` as const
+  const postId = coursePostId(configured)
+  if (!postId) return
   const course = await readFeaturedCourse(
     await redis.get(`community-post:${postId}`),
   )
