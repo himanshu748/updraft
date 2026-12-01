@@ -111,7 +111,8 @@ let courseGoal: number | null = null
 let flightGoal: number | null = null
 let info: DayRsp | undefined
 const query = new URLSearchParams(location.search)
-const featured = query.has('featured')
+const featured =
+  document.body.hasAttribute('data-featured') || query.has('featured')
 function readFeaturedChase() {
   const courseId = query.get('featured')
   const ghostId = query.get('ghost')

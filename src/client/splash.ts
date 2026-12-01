@@ -241,7 +241,7 @@ async function init(): Promise<void> {
           )
           requestExpandedMode(event, 'featured')
         } catch {
-          location.href = `game.html?${new URLSearchParams({featured: courseId, ghost: ghostId, rival})}`
+          location.href = `featured.html?${new URLSearchParams({featured: courseId, ghost: ghostId, rival})}`
         }
       })
     }
