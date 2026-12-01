@@ -202,7 +202,7 @@ async function init(): Promise<void> {
     if (designer) parts.unshift(`Designed by ${designer}`)
     title.textContent = info.community.layout.title
     blurb.textContent = flightBriefing(authoredCourse(info.community.layout))
-    countdownEl.textContent = info.challengeRival
+    countdownEl.textContent = info.challengeGhost
       ? 'Pinned ghost challenge · community leaderboard'
       : 'Community race · separate leaderboard'
     startBtn.textContent = 'Fly this course'
@@ -282,8 +282,8 @@ async function init(): Promise<void> {
     info.me?.frames ?? null,
     stored,
   )
-  if (info.challengeRival)
-    startBtn.textContent = `Chase ${pilotName(info.challengeRival)}`
+  if (info.challengeGhost)
+    startBtn.textContent = `Chase ${pilotName(info.challengeGhost.name)}`
   else if (rival === personalBest) startBtn.textContent = 'Beat your ghost'
   else if (rival !== parPilot || stored === parPilot)
     startBtn.textContent = `Chase ${pilotName(rival)}`

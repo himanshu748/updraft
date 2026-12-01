@@ -6,6 +6,17 @@ const checkpoints = [25, 50, 75] as const
 export const parPilot = 'par pilot'
 export const personalBest = 'your best'
 
+export function raceGhosts(
+  ghosts: readonly Ghost[],
+  me: string | null,
+  pinned?: Ghost,
+) {
+  const others = ghosts.filter(
+    ghost => ghost.name !== me && ghost.name !== pinned?.name,
+  )
+  return pinned ? [pinned, ...others] : others
+}
+
 export function pilotName(name: string): string {
   if (name === parPilot) return 'the par pilot'
   if (name === personalBest) return personalBest

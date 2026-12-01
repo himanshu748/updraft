@@ -537,11 +537,7 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
     const result = await communityInfo(community)
     return {
       ...result,
-      challengeRival: ghost.name,
-      ghosts: [
-        ghost,
-        ...result.ghosts.filter(entry => entry.name !== ghost.name),
-      ],
+      challengeGhost: ghost,
     }
   }
   const community = await postCommunity()

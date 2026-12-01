@@ -171,7 +171,8 @@ test('a challenge post snapshots a verified ghost and only opens in its subreddi
     assert.equal((await call(Endpoint.PublishChallenge, opts)).status, 429)
     assert.ok(challenge)
     await redis.del('community-featured')
-    await dbSaveRun(`community:${id}`, rival, run.frames - 1, input)
+    const improved = {...input, lx: input.lx + 1}
+    await dbSaveRun(`community:${id}`, rival, run.frames - 1, improved)
     assert.equal(
       (await call(Endpoint.Day, {challenge, subreddit: 'foreign'})).status,
       404,
@@ -179,8 +180,20 @@ test('a challenge post snapshots a verified ghost and only opens in its subreddi
     const pinned = (await call<DayRsp>(Endpoint.Day, {challenge, user: rival}))
       .json
     assert.equal(pinned.community?.id, id)
-    assert.equal(pinned.challengeRival, rival)
-    assert.deepEqual(pinned.ghosts[0], {name: rival, frames: run.frames, input})
+    assert.deepEqual(pinned.challengeGhost, {
+      name: rival,
+      frames: run.frames,
+      input,
+    })
+    assert.equal(pinned.board[0]?.frames, run.frames - 1)
+    assert.deepEqual(
+      pinned.ghosts.find(ghost => ghost.name === rival),
+      {
+        name: rival,
+        frames: run.frames - 1,
+        input: improved,
+      },
+    )
     const flight = (
       await call<RunRsp>(Endpoint.Run, {
         challenge,

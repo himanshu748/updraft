@@ -46,6 +46,7 @@ import {
   personalBest,
   pickRaceTarget,
   pilotName,
+  raceGhosts,
   rivalSplits,
 } from './rival.ts'
 import {Sfx} from './sfx.ts'
@@ -155,6 +156,7 @@ let recorder = new InputRecorder()
 let ghosts: GhostFlight[] = []
 let rival: string | null = null
 let requestedRival: string | null = null
+let usePinnedGhost = true
 let rivalFlight: GhostFlight | undefined
 const rivalColor = '#ffd23f'
 /** The autopilot that set the day's par: always there to race, even before anyone has flown. */
@@ -210,7 +212,7 @@ async function init(): Promise<void> {
     const boardHeading = document.querySelector<HTMLElement>('#board-heading')
     if (boardHeading) boardHeading.textContent = 'Course leaderboard'
   }
-  requestedRival = info?.challengeRival ?? chase?.rival ?? storedRival()
+  requestedRival = chase?.rival ?? storedRival()
   try {
     courseGoal = parseGoal(localStorage.getItem(goalKey(storageCourse())) ?? '')
   } catch {}
@@ -249,6 +251,7 @@ function storedRival(): string | null {
 }
 
 function chooseRival(name: string): void {
+  usePinnedGhost = false
   requestedRival = name
   try {
     localStorage.setItem(`updraft:rival:${storageCourse()}`, name)
@@ -270,23 +273,26 @@ function canRace(name: string): boolean {
 
 function renderBoard(): void {
   const rows = info?.board ?? []
+  const pinned = usePinnedGhost ? info?.challengeGhost : undefined
   rival =
-    info?.challengeRival && requestedRival === info.challengeRival
-      ? requestedRival
-      : pickRaceTarget(
-          info?.ghosts ?? [],
-          info?.username ?? null,
-          info?.me?.frames ?? null,
-          requestedRival,
-        )
+    pinned?.name ??
+    pickRaceTarget(
+      info?.ghosts ?? [],
+      info?.username ?? null,
+      info?.me?.frames ?? null,
+      requestedRival,
+    )
   hud.personalRival.hidden = !info?.me
   hud.personalRival.setAttribute('aria-pressed', String(rival === personalBest))
-  hud.parRival.setAttribute('aria-pressed', String(rival === parPilot))
+  hud.parRival.setAttribute(
+    'aria-pressed',
+    String(!pinned && rival === parPilot),
+  )
   hud.board.replaceChildren(
     ...rows.map(r => {
       const li = document.createElement('li')
       if (r.name === info?.username) li.className = 'me'
-      if (r.name === rival) li.classList.add('rival')
+      if (!pinned && r.name === rival) li.classList.add('rival')
       const raceable = canRace(r.name)
       const row = document.createElement(raceable ? 'button' : 'div')
       row.className = 'row'
@@ -294,7 +300,7 @@ function renderBoard(): void {
       ;(row.children[1] as HTMLElement).textContent = `u/${r.name}`
       if (row instanceof HTMLButtonElement) {
         row.type = 'button'
-        row.setAttribute('aria-pressed', String(r.name === rival))
+        row.setAttribute('aria-pressed', String(!pinned && r.name === rival))
         row.setAttribute('aria-label', `Race u/${r.name}'s ghost`)
         row.addEventListener('click', () => chooseRival(r.name))
       }
@@ -378,8 +384,8 @@ function reset(): void {
   aim = {lx: 0, ly: 0}
   aimFrom = undefined
   acc = 0
-  const list: Ghost[] = (info?.ghosts ?? [])
-    .filter(g => g.name !== info?.username || g.name === info?.challengeRival)
+  const pinned = usePinnedGhost ? info?.challengeGhost : undefined
+  const list = raceGhosts(info?.ghosts ?? [], info?.username ?? null, pinned)
     .sort((a, b) => Number(b.name === rival) - Number(a.name === rival))
     .slice(0, info?.me ? 24 : 25)
   if (info?.me) {

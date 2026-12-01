@@ -18,7 +18,7 @@ export const featuredChaseKey = (postId: string) => `updraft:featured:${postId}`
 /** Everything a post needs to render: its day, the board and ghosts to race. */
 export type DayRsp = {
   community?: CommunityCourse
-  challengeRival?: string
+  challengeGhost?: Ghost
   featured?: FeaturedChase & {
     title: string
     creator: CommunityCourse['creator']
