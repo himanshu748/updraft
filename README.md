@@ -37,10 +37,9 @@ limited to one course per hour per account. Moderators with post permissions can
 choose **Remove Updraft community course** from a community post's menu.
 Community flights do not affect daily or weekly standings.
 
-Fly [Paper Ridge Rally](https://www.reddit.com/r/updraft_daily_dev/comments/1ya491h/updraft_workshop_paper_ridge_rally/),
-a published community course in the same subreddit as the daily. Open its
-**Course leaderboard** after flying, then go back to the submitted daily post
-to see its separate daily board.
+When a course is featured, use its chase button on the daily post. Open the
+**Course leaderboard** after flying, then return to the daily post to see its
+separate daily board.
 
 The local preview uses in-memory storage and a mock Reddit post, so it can run
 the whole workshop-to-race flow without posting to Reddit.

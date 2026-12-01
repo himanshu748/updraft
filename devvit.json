@@ -22,6 +22,18 @@
         "label": "Featured community course post ID",
         "helpText": "Enter the t3_ post ID of an Updraft community course in r/updraft_daily_dev. Leave blank to use the moderator selection.",
         "defaultValue": ""
+      },
+      "retiredCoursePostIds": {
+        "type": "string",
+        "label": "Community course post IDs to retire",
+        "helpText": "Comma-separated t3_ post IDs of Updraft community courses in r/updraft_daily_dev.",
+        "defaultValue": ""
+      },
+      "publishShowcaseCourse": {
+        "type": "string",
+        "label": "Publish the Updraft showcase course",
+        "helpText": "Enter publish to create the showcase course once in r/updraft_daily_dev.",
+        "defaultValue": ""
       }
     }
   },
@@ -66,6 +78,10 @@
   },
   "scheduler": {
     "tasks": {
+      "course-curation": {
+        "endpoint": "/internal/scheduler/course-curation",
+        "cron": "*/5 * * * *"
+      },
       "daily-post": {
         "endpoint": "/internal/scheduler/daily-post",
         "cron": "1 0 * * *"

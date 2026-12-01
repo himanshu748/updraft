@@ -14,7 +14,7 @@ Today's fastest pilots and your own best run fly alongside you as ghosts. Older 
 
 ## Build a community course
 
-Build an eight-sector course in the **Course workshop** on the [submitted daily post](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/). The server tests whether it can be finished before you publish. [Paper Ridge Rally](https://www.reddit.com/r/updraft_daily_dev/comments/1ya491h/updraft_workshop_paper_ridge_rally/) is a live example in the same subreddit, r/updraft_daily_dev. Each community course has its own leaderboard and ghosts; those flights do not count toward daily or weekly standings.
+Build an eight-sector course in the **Course workshop** on the [submitted daily post](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/). The server tests whether it can be finished before you publish. Each community course has its own leaderboard and ghosts; those flights do not count toward daily or weekly standings.
 
 ## How we built it
 

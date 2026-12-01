@@ -18,7 +18,10 @@ export const featuredChaseKey = (postId: string) => `updraft:featured:${postId}`
 /** Everything a post needs to render: its day, the board and ghosts to race. */
 export type DayRsp = {
   community?: CommunityCourse
-  featured?: FeaturedChase & {title: string; creator: string}
+  featured?: FeaturedChase & {
+    title: string
+    creator: CommunityCourse['creator']
+  }
   day: DayKey
   today: DayKey
   username: string | null
@@ -86,6 +89,7 @@ export const Endpoint = {
   OnRemoveCourse: 'internal/on/menu/remove-course',
   OnFeatureCourse: 'internal/on/menu/feature-course',
   OnDailyPost: 'internal/scheduler/daily-post',
+  OnCourseCuration: 'internal/scheduler/course-curation',
 } as const
 
 export const EndpointMethod = {
@@ -100,6 +104,7 @@ export const EndpointMethod = {
   [Endpoint.OnRemoveCourse]: 'POST',
   [Endpoint.OnFeatureCourse]: 'POST',
   [Endpoint.OnDailyPost]: 'POST',
+  [Endpoint.OnCourseCuration]: 'POST',
 } as const satisfies {[endpoint: string]: 'GET' | 'POST'}
 
 export function medalFor(frames: number, par: Par): Medal {

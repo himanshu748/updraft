@@ -1,7 +1,7 @@
 import {context, requestExpandedMode} from '@devvit/web/client'
 import {type DayRsp, featuredChaseKey} from '../shared/api.ts'
 import {dailyCourse} from '../shared/bot.ts'
-import {authoredCourse} from '../shared/community.ts'
+import {authoredCourse, courseDesigner} from '../shared/community.ts'
 import {groundAt} from '../shared/course.ts'
 import {
   countdown,
@@ -190,12 +190,11 @@ async function init(): Promise<void> {
   }
   backdropW = 0
   const parts = info.community
-    ? [
-        `Designed by u/${info.community.creator}`,
-        `🥇 par ${formatTime(info.par.gold)}`,
-      ]
+    ? [`🥇 par ${formatTime(info.par.gold)}`]
     : renderCourse(info.day)
   if (info.community) {
+    const designer = courseDesigner(info.community.creator)
+    if (designer) parts.unshift(`Designed by ${designer}`)
     title.textContent = info.community.layout.title
     blurb.textContent = flightBriefing(authoredCourse(info.community.layout))
     countdownEl.textContent = 'Community race · separate leaderboard'
@@ -230,7 +229,8 @@ async function init(): Promise<void> {
     if (feature && chase && name) {
       const {title, creator, rival, courseId, ghostId} = info.featured
       chase.textContent = `Chase ${pilotName(rival)}`
-      name.textContent = `${title} · by u/${creator}`
+      const designer = courseDesigner(creator)
+      name.textContent = designer ? `${title} · by ${designer}` : title
       feature.hidden = false
       chase.addEventListener('click', event => {
         try {

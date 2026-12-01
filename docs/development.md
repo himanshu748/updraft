@@ -24,11 +24,35 @@ npx devvit settings set featuredCoursePostId
 npx devvit settings list
 ```
 
-At the prompt, enter the post fullname (for example, `t3_1ya491h` for Paper Ridge
-Rally). Only an existing, unremoved Updraft community-course post in
+At the prompt, enter the post fullname. Only an existing, unremoved Updraft community-course post in
 `r/updraft_daily_dev` can override the moderator selection. A blank or invalid
 value falls back to **Feature Updraft community course** in the mod menu.
 This setting changes neither the Reddit post author nor the designer credit.
+
+## Retire a course and publish the app showcase
+
+After installing the release on `r/updraft_daily_dev`, run the following as
+`u/jhahimanshu653`:
+
+```sh
+npx devvit settings set retiredCoursePostIds
+npx devvit settings set publishShowcaseCourse
+npx devvit settings list
+npx devvit logs r/updraft_daily_dev updraft-daily
+```
+
+Enter `t3_1ya491h` (or a comma-separated list) for retirement and `publish`
+for the showcase. The curation job runs every five minutes. It removes only
+posts mapped to this installation's Workshop courses in the development
+subreddit. Retired courses are no longer playable or eligible for featuring.
+Look for `Retired Updraft community course` and `Published Updraft showcase`
+in the logs, then set `featuredCoursePostId` to the new post ID.
+
+The showcase is posted by the app account, credited in-game to **Updraft**,
+and tested by the deterministic test pilot before publication. That test
+does not write a score. The job will not automatically repost if a publish
+attempt may already have created a Reddit post; check the logs and subreddit
+if publishing fails.
 
 ## Local playtest results
 

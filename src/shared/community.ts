@@ -13,7 +13,18 @@ export const features = [
 export type Feature = (typeof features)[number]
 export type Sector = {feature: Feature; level: number}
 export type Layout = {title: string; theme: number; sectors: Sector[]}
-export type CommunityCourse = {id: string; creator: string; layout: Layout}
+export type CommunityCourse = {
+  id: string
+  creator: string | null
+  layout: Layout
+}
+
+export function courseDesigner(
+  creator: CommunityCourse['creator'],
+): string | undefined {
+  if (creator === null) return 'Updraft'
+  if (creator.toLowerCase() === 'jhahimanshu653') return 'u/jhahimanshu653'
+}
 
 export const starterSectors: readonly Feature[] = [
   'Clear',
