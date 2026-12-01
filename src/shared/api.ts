@@ -9,6 +9,7 @@ export type Medal = 'gold' | 'silver' | 'bronze' | 'none'
 
 export type BoardEntry = {rank: number; name: string; frames: number}
 export type WeekEntry = {rank: number; name: string; points: number}
+export type WeekFlight = {day: DayKey; best: number | null}
 export type Ghost = {name: string; frames: number; input: RunInput}
 
 /** Everything a post needs to render: its day, the board and ghosts to race. */
@@ -36,6 +37,8 @@ export type DayRsp = {
     board: WeekEntry[]
     me: {rank: number; points: number} | null
   } | null
+  /** Saved personal times for the post's UTC week; null for guests or a read failure. */
+  weekLog: WeekFlight[] | null
   joined: boolean
 }
 

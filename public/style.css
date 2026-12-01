@@ -270,6 +270,26 @@ button[hidden] {
 .splits .behind span {
   color: #ffb3c1;
 }
+.week-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  gap: 0.3rem;
+}
+.week-log li {
+  display: grid;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.75rem;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+  border-radius: 0.4rem;
+}
+.week-log li[aria-current] time {
+  font-weight: 700;
+  text-decoration: underline;
+}
 .board .row {
   display: grid;
   grid-template-columns: 2em 1fr auto;
