@@ -217,6 +217,8 @@ function checkCommunity(body: unknown) {
 }
 
 async function publishCommunity(body: unknown): Promise<PublishCourseRsp> {
+  if (!featureEnabled())
+    throw new HttpError(404, 'Course publishing unavailable.')
   const {username, userId} = context
   if (!username || !userId)
     throw new HttpError(401, 'Sign in to publish a course.')
@@ -238,6 +240,7 @@ function submitCourse(record: CommunityCourse) {
   const {id, layout} = record
   return reddit.submitCustomPost({
     title: `Updraft Workshop · ${layout.title}`,
+    subredditName: featuredSubreddit,
     postData: {community: id},
     textFallback: {text: 'Updraft community course'},
   })
@@ -339,7 +342,7 @@ async function postCommunity(): Promise<CommunityCourse | undefined> {
 
 async function requirePostModerator() {
   const {username, subredditName, postId} = context
-  if (!username || !subredditName || !postId)
+  if (!featureEnabled() || !username || !subredditName || !postId)
     throw new HttpError(403, 'Moderator access required.')
   const mods = await reddit
     .getModerators({subredditName, username, limit: 1})
@@ -464,6 +467,7 @@ const ghostId = (ghost: Ghost) =>
 
 type Challenge = {courseId: string; ghost: Ghost}
 const challengeKey = (id: string) => `community-challenge:${id}`
+const challengeTimes = (id: string) => `challenge-times:${id}`
 
 async function featuredGhost(
   community: CommunityCourse,
@@ -557,7 +561,7 @@ async function postChallenge() {
   const community = await readFeaturedCourse(challenge?.courseId)
   if (!challenge || !community)
     throw new HttpError(404, 'Challenge unavailable.')
-  return {community, ghost: challenge.ghost}
+  return {id, community, ghost: challenge.ghost}
 }
 
 async function routeDay(query: URLSearchParams): Promise<DayRsp> {
@@ -587,11 +591,19 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
   }
   const challenge = await postChallenge()
   if (challenge) {
-    const {community, ghost} = challenge
-    const result = await communityInfo(community)
+    const {id, community, ghost} = challenge
+    const user = context.userId
+    const key = challengeTimes(id)
+    const [result, best, receipt] = await Promise.all([
+      communityInfo(community),
+      user ? dbBest(key, user) : undefined,
+      user ? dbShare(key, user) : undefined,
+    ])
     return {
       ...result,
       challengeGhost: ghost,
+      ...(best === undefined ? {} : {challengeBest: best}),
+      myComment: receipt?.url ?? null,
     }
   }
   const community = await postCommunity()
@@ -747,7 +759,8 @@ async function communityInfo(community: CommunityCourse): Promise<DayRsp> {
 
 async function routeRun(req: RunReq): Promise<RunRsp> {
   if (!isValidInput(req?.input)) throw new HttpError(400, 'bad input')
-  let community = (await postChallenge())?.community ?? (await postCommunity())
+  const challenge = await postChallenge()
+  let community = challenge?.community ?? (await postCommunity())
   if (req.featuredCourse !== undefined) {
     const featured = await featuredCommunity()
     if (community || !featured || req.featuredCourse !== featured.id)
@@ -764,6 +777,13 @@ async function routeRun(req: RunReq): Promise<RunRsp> {
       user && saved
         ? await dbSaveRun(key, user, result.frames, req.input)
         : false
+    const challengeUser = context.userId
+    let challengeBest: number | undefined
+    if (challenge && challengeUser && saved) {
+      const challengeKey = challengeTimes(challenge.id)
+      await dbSaveRun(challengeKey, challengeUser, result.frames, req.input)
+      challengeBest = await dbBest(challengeKey, challengeUser)
+    }
     const [, best, rank, players] = await Promise.all([
       dbCountFlight(key),
       user ? dbBest(key, user) : undefined,
@@ -786,6 +806,7 @@ async function routeRun(req: RunReq): Promise<RunRsp> {
       improved,
       best: best ?? null,
       rank: rank ?? null,
+      ...(challengeBest === undefined ? {} : {challengeBest}),
       players,
       beat: null,
       streak: 0,
@@ -876,7 +897,7 @@ async function syncFlair(
   today: DayKey,
 ): Promise<void> {
   const sub = context.subredditName
-  if (!sub) return
+  if (!sub || !featureEnabled()) return
   try {
     if (streak >= 2) {
       await reddit.setUserFlair({
@@ -901,6 +922,7 @@ async function clearLapsedFlair(today: DayKey): Promise<void> {
 }
 
 async function routeJoin(): Promise<JoinRsp> {
+  if (!featureEnabled()) throw new HttpError(404, 'Joining unavailable.')
   const user = context.username
   if (!user) throw new HttpError(401, 'log in to join')
   try {
@@ -913,10 +935,10 @@ async function routeJoin(): Promise<JoinRsp> {
 }
 
 async function routeShare(req: ShareReq): Promise<ShareRsp> {
-  if (
-    context.postData?.community !== undefined ||
-    context.postData?.challenge !== undefined
-  )
+  if (!featureEnabled())
+    throw new HttpError(404, 'Comment sharing unavailable.')
+  if (context.postData?.challenge !== undefined) return shareChallengeTime()
+  if (context.postData?.community !== undefined)
     throw new HttpError(
       400,
       'Daily comment sharing is not available on community courses.',
@@ -946,8 +968,8 @@ async function routeShare(req: ShareReq): Promise<ShareRsp> {
   try {
     comment = await reddit.submitComment({
       id: t3,
-      text: `${badge} Flew ${prettyDay(day)}'s Updraft in **${formatTime(best)}**, #${rank} of ${players}. Catch my ghost!`,
-      runAs: 'USER',
+      text: `${badge} A pilot flew ${prettyDay(day)}'s Updraft in **${formatTime(best)}**, #${rank} of ${players}.`,
+      runAs: 'APP',
     })
   } catch (err) {
     await dbReleaseShare(day, user, best)
@@ -962,7 +984,57 @@ async function routeShare(req: ShareReq): Promise<ShareRsp> {
   return {commentUrl: url, existing: false}
 }
 
+async function shareChallengeTime(): Promise<ShareRsp> {
+  const challenge = await postChallenge()
+  const post = coursePostId(context.postId ?? '')
+  if (!challenge || !post) throw new HttpError(404, 'Challenge unavailable.')
+  const user = context.userId
+  if (!user || !context.username) throw new HttpError(401, 'Sign in to share.')
+  const key = challengeTimes(challenge.id)
+  const receipt = await dbShare(key, user)
+  if (receipt) return {commentUrl: receipt.url, existing: true}
+  const frames = await dbBest(key, user)
+  if (frames === undefined)
+    throw new HttpError(
+      400,
+      'Finish a verified flight on this challenge first.',
+    )
+  if (!(await isVisibleCommunityPost(post)))
+    throw new HttpError(404, 'Challenge post unavailable.')
+  if (!(await dbClaimShare(key, user, 0))) {
+    const previous = await dbShare(key, user)
+    if (previous) return {commentUrl: previous.url, existing: true}
+    throw new HttpError(409, 'Reply already started; check the post comments.')
+  }
+  const delta = frames - challenge.ghost.frames
+  const comparison =
+    delta === 0
+      ? 'Tied the pinned ghost!'
+      : `${formatTime(Math.abs(delta))} ${delta < 0 ? 'ahead of' : 'behind'} the pinned ghost.`
+  let comment: Awaited<ReturnType<typeof reddit.submitComment>>
+  try {
+    comment = await reddit.submitComment({
+      id: post,
+      text: `✈ A pilot finished this Updraft challenge in **${formatTime(frames)}**. ${comparison}`,
+      runAs: 'APP',
+    })
+  } catch (err) {
+    // Devvit emits this only for a Reddit response that contains API errors.
+    if (err instanceof Error && err.message === 'failed to reply to comment') {
+      await dbReleaseShare(key, user, 0)
+      throw new HttpError(502, 'Reddit rejected the reply. Try again later.')
+    }
+    throw err
+  }
+  const url = `https://www.reddit.com/r/${featuredSubreddit}/comments/${post.slice(3)}/_/${comment.id.slice(3)}/`
+  await dbSetShare(key, user, {frames, url}).catch(err =>
+    console.warn('challenge reply receipt unavailable:', err),
+  )
+  return {commentUrl: url, existing: false}
+}
+
 async function ensureDayPost(day: DayKey): Promise<string> {
+  if (!featureEnabled()) throw new HttpError(404, 'Daily posting unavailable.')
   const existing = await dbDayPost(day)
   if (existing) return existing
   if (!(await dbClaimDayPost(day)))
@@ -972,6 +1044,7 @@ async function ensureDayPost(day: DayKey): Promise<string> {
   try {
     post = await reddit.submitCustomPost({
       title: `Updraft · ${prettyDay(day)} · ${course.name} (${course.theme.name})`,
+      subredditName: featuredSubreddit,
       postData: {day},
       textFallback: {
         text: 'Throw a paper plane through today’s wind course and race everyone’s ghosts.',

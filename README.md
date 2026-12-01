@@ -42,6 +42,11 @@ community courses (signed-in, verified finishes) and three newest community
 challenge posts. Past Sunday posts retain their own weekly recap. Activity is
 recorded from this release onward; the recap does not backfill old races.
 
+Finish a race from a pinned challenge post to unlock **Share verified time as
+Updraft**. The app posts one anonymous time and its gap to that challenge's
+original ghost. Only the challenge's own verified flights qualify; a personal
+best set elsewhere on the same course does not. No reply is posted automatically.
+
 Try [Updraft Ridge Showcase, the live community-course example](https://www.reddit.com/r/updraft_daily_dev/comments/1yabmbx/).
 
 When a course is featured, use its chase button on the daily post. Open the

@@ -20,8 +20,16 @@ installMemoryRedis(redis)
 let comments = 0
 reddit.submitComment = (async (opts: {text: string}) => {
   console.log(`comment #${++comments}: ${opts.text}`)
-  return {permalink: `/r/updraft_dev/comments/preview/updraft/c${comments}/`}
+  return {
+    id: `t1_c${comments}`,
+    permalink: `/r/updraft_daily_dev/comments/preview/updraft/c${comments}/`,
+  }
 }) as unknown as typeof reddit.submitComment
+reddit.getPostById = (async () => ({
+  subredditName: 'updraft_daily_dev',
+  removed: false,
+  spam: false,
+})) as unknown as typeof reddit.getPostById
 reddit.submitCustomPost = (async ({
   postData,
 }: {
@@ -114,7 +122,11 @@ async function handleRequest(
     const challenge = referer.searchParams.get('challenge')
     const ctx = {
       appName: 'updraft',
-      postId: community ? `t3_${community}` : 't3_preview',
+      postId: challenge
+        ? `t3_${challenge.replaceAll('-', '')}`
+        : community
+          ? `t3_${community}`
+          : 't3_preview',
       subredditName: 'updraft_daily_dev',
       userId: `t2_${user}`,
       username: user,

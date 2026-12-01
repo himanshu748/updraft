@@ -50,7 +50,9 @@ const removeUserFlair = reddit.removeUserFlair.bind(reddit)
 
 before(async () => {
   restoreRedis = installMemoryRedis(redis)
-  reddit.submitComment = (async (opts: {text: string}) => {
+  reddit.submitComment = (async (opts: {text: string; runAs?: string}) => {
+    assert.equal(opts.runAs, 'APP')
+    assert.doesNotMatch(opts.text, /u\//i)
     comments.push(opts.text)
     return {permalink: '/r/updraft/comments/abc/def/'}
   }) as unknown as typeof reddit.submitComment
@@ -372,6 +374,118 @@ test('a challenge post snapshots a verified ghost and only opens in its subreddi
       `community-challenge:${challenge}`,
       'community-featured',
     )
+  }
+})
+
+test('challenge replies require a verified time on that exact post and are app-authored once', async () => {
+  const id = 'c0000000-0000-0000-0000-000000000001'
+  const challenge = 'c0000000-0000-0000-0000-000000000002'
+  const other = 'c0000000-0000-0000-0000-000000000003'
+  const layout = {
+    title: 'Challenge Ridge',
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  }
+  const course = authoredCourse(layout)
+  const input = autopilot(course)
+  const {frames} = simulate(course, input)
+  const profile = {user: 'reply-pilot', challenge}
+  const publish = reddit.submitComment
+  const getPost = reddit.getPostById
+  const replies: Parameters<typeof publish>[0][] = []
+  let visible = true
+  let rejected = false
+  let ambiguous = false
+  reddit.getPostById = (async () => ({
+    subredditName: 'updraft_daily_dev',
+    removed: !visible,
+  })) as unknown as typeof getPost
+  reddit.submitComment = (async (options: Parameters<typeof publish>[0]) => {
+    if (rejected) throw new Error('failed to reply to comment')
+    replies.push(options)
+    if (ambiguous) throw new Error('connection closed before receiving reply')
+    return {id: 't1_reply'}
+  }) as unknown as typeof publish
+  const share = (opts = profile) =>
+    call<ShareRsp>(Endpoint.Share, {...opts, body: {day: today}})
+  try {
+    await redis.set(
+      `community-course:${id}`,
+      JSON.stringify({id, layout, creator: null}),
+    )
+    for (const value of [challenge, other])
+      await redis.set(
+        `community-challenge:${value}`,
+        JSON.stringify({
+          courseId: id,
+          ghost: {name: 'other-pilot', frames, input},
+        }),
+      )
+    assert.equal((await share()).status, 400)
+    await call<RunRsp>(Endpoint.Run, {
+      community: id,
+      user: profile.user,
+      body: {input},
+    })
+    assert.equal((await share()).status, 400)
+    const finish = await call<RunRsp>(Endpoint.Run, {...profile, body: {input}})
+    assert.equal(finish.json.challengeBest, frames)
+    assert.equal((await share({...profile, challenge: other})).status, 400)
+    assert.equal(
+      (
+        await call(Endpoint.Share, {
+          ...profile,
+          subreddit: 'foreign',
+          body: {day: today},
+        })
+      ).status,
+      404,
+    )
+    assert.equal(
+      (await call(Endpoint.Share, {challenge, body: {day: today}})).status,
+      401,
+    )
+    visible = false
+    assert.equal((await share()).status, 404)
+    assert.equal(replies.length, 0)
+    visible = true
+    rejected = true
+    assert.equal((await share()).status, 502)
+    rejected = false
+    const results = await Promise.all([share(), share()])
+    assert.ok(
+      results.some(({status, json}) => status === 200 && !json.existing),
+    )
+    assert.equal(replies.length, 1)
+    assert.equal(replies[0]?.id, 't3_123')
+    assert.equal(replies[0]?.runAs, 'APP')
+    const reply = replies[0]
+    assert.ok(reply && 'text' in reply && typeof reply.text === 'string')
+    assert.match(reply.text, /Tied the pinned ghost!/)
+    assert.doesNotMatch(reply.text, /u\/|reply-pilot|other-pilot/i)
+    const duplicate = await share()
+    assert.deepEqual(duplicate.json, {
+      commentUrl:
+        'https://www.reddit.com/r/updraft_daily_dev/comments/123/_/reply/',
+      existing: true,
+    })
+    const day = await call<DayRsp>(Endpoint.Day, profile)
+    assert.equal(day.json.challengeBest, frames)
+    assert.equal(day.json.myComment, duplicate.json.commentUrl)
+
+    await call<RunRsp>(Endpoint.Run, {
+      ...profile,
+      challenge: other,
+      body: {input},
+    })
+    ambiguous = true
+    assert.equal((await share({...profile, challenge: other})).status, 500)
+    ambiguous = false
+    assert.equal((await share({...profile, challenge: other})).status, 409)
+    assert.equal(replies.length, 2)
+  } finally {
+    reddit.getPostById = getPost
+    reddit.submitComment = publish
   }
 })
 
@@ -1086,6 +1200,25 @@ test('sharing posts the best time as a comment', async () => {
   assert.equal(day.json.myComment, json.commentUrl)
   const anon = await call<ErrorRsp>(Endpoint.Share, {body: {day: today}})
   assert.equal(anon.status, 401)
+})
+
+test('Reddit posting and joining are unavailable outside the demo subreddit', async () => {
+  for (const endpoint of [
+    Endpoint.Share,
+    Endpoint.PublishCourse,
+    Endpoint.PublishChallenge,
+    Endpoint.OnAppInstall,
+    Endpoint.OnDailyPost,
+    Endpoint.OnMenuNewPost,
+    Endpoint.Join,
+  ]) {
+    const {status} = await call(endpoint, {
+      user: 'alice',
+      subreddit: 'foreign',
+      body: {},
+    })
+    assert.equal(status, 404, endpoint)
+  }
 })
 
 test('the server replays the input and ignores a client-supplied time', async () => {
