@@ -394,12 +394,16 @@ test('challenge replies require a verified time on that exact post and are app-a
   const getPost = reddit.getPostById
   const replies: Parameters<typeof publish>[0][] = []
   let visible = true
+  let rejected = false
+  let ambiguous = false
   reddit.getPostById = (async () => ({
     subredditName: 'updraft_daily_dev',
     removed: !visible,
   })) as unknown as typeof getPost
   reddit.submitComment = (async (options: Parameters<typeof publish>[0]) => {
+    if (rejected) throw new Error('failed to reply to comment')
     replies.push(options)
+    if (ambiguous) throw new Error('connection closed before receiving reply')
     return {id: 't1_reply'}
   }) as unknown as typeof publish
   const share = (opts = profile) =>
@@ -445,6 +449,9 @@ test('challenge replies require a verified time on that exact post and are app-a
     assert.equal((await share()).status, 404)
     assert.equal(replies.length, 0)
     visible = true
+    rejected = true
+    assert.equal((await share()).status, 502)
+    rejected = false
     const results = await Promise.all([share(), share()])
     assert.ok(
       results.some(({status, json}) => status === 200 && !json.existing),
@@ -465,6 +472,17 @@ test('challenge replies require a verified time on that exact post and are app-a
     const day = await call<DayRsp>(Endpoint.Day, profile)
     assert.equal(day.json.challengeBest, frames)
     assert.equal(day.json.myComment, duplicate.json.commentUrl)
+
+    await call<RunRsp>(Endpoint.Run, {
+      ...profile,
+      challenge: other,
+      body: {input},
+    })
+    ambiguous = true
+    assert.equal((await share({...profile, challenge: other})).status, 500)
+    ambiguous = false
+    assert.equal((await share({...profile, challenge: other})).status, 409)
+    assert.equal(replies.length, 2)
   } finally {
     reddit.getPostById = getPost
     reddit.submitComment = publish

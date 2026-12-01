@@ -1011,11 +1011,21 @@ async function shareChallengeTime(): Promise<ShareRsp> {
     delta === 0
       ? 'Tied the pinned ghost!'
       : `${formatTime(Math.abs(delta))} ${delta < 0 ? 'ahead of' : 'behind'} the pinned ghost.`
-  const comment = await reddit.submitComment({
-    id: post,
-    text: `✈ A pilot finished this Updraft challenge in **${formatTime(frames)}**. ${comparison}`,
-    runAs: 'APP',
-  })
+  let comment: Awaited<ReturnType<typeof reddit.submitComment>>
+  try {
+    comment = await reddit.submitComment({
+      id: post,
+      text: `✈ A pilot finished this Updraft challenge in **${formatTime(frames)}**. ${comparison}`,
+      runAs: 'APP',
+    })
+  } catch (err) {
+    // Devvit emits this only for a Reddit response that contains API errors.
+    if (err instanceof Error && err.message === 'failed to reply to comment') {
+      await dbReleaseShare(key, user, 0)
+      throw new HttpError(502, 'Reddit rejected the reply. Try again later.')
+    }
+    throw err
+  }
   const url = `https://www.reddit.com/r/${featuredSubreddit}/comments/${post.slice(3)}/_/${comment.id.slice(3)}/`
   await dbSetShare(key, user, {frames, url}).catch(err =>
     console.warn('challenge reply receipt unavailable:', err),
