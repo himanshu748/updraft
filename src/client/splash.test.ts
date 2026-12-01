@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {test} from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {runInNewContext} from 'node:vm'
 import {build} from 'esbuild'
 import {dailyCourse} from '../shared/bot.ts'
 import {formatTime, prettyDay} from '../shared/day.ts'
+
+test('the workshop dialog opts into pointer input inside the splash overlay', async () => {
+  const css = await readFile(
+    new URL('../../public/style.css', import.meta.url),
+    'utf8',
+  )
+  assert.match(css, /#workshop-dialog\s*\{[^}]*pointer-events:\s*auto;/)
+})
 
 test('an archived splash names the posted course while the leaderboard is offline', async () => {
   const day = '2026-11-21'

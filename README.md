@@ -27,6 +27,19 @@ Set a **personal time goal** on the results card, then try to meet it on your
 next flight. Goals are saved locally per course, work without signing in,
 and never affect medals, scores, or the leaderboard.
 
+### Course workshop
+
+Open **Course workshop** from a race preview. Name your course, then choose a
+sky and what to place in each of eight sectors. **Test course** runs the test
+pilot on the server. Publish a passing design to give it a separate race post,
+leaderboard, and ghosts. Publishing requires a signed-in Reddit account and is
+limited to one course per hour per account. Moderators with post permissions can
+choose **Remove Updraft community course** from a community post's menu.
+Community flights do not affect daily or weekly standings.
+
+The local preview uses in-memory storage and a mock Reddit post, so it can run
+the whole workshop-to-race flow without posting to Reddit.
+
 ## How it uses Devvit
 
 Devvit Web puts the race inside a Reddit post. A scheduled job posts the daily

@@ -1,24 +1,31 @@
-import {once} from 'node:events'
+import {randomUUID} from 'node:crypto'
 import type {IncomingMessage, ServerResponse} from 'node:http'
-import {context, reddit} from '@devvit/web/server'
+import {context, reddit, redis} from '@devvit/web/server'
 import type {
   PartialJsonValue,
   TriggerResponse,
   UiResponse,
 } from '@devvit/web/shared'
 import {
+  type CheckCourseRsp,
   type DayRsp,
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
   type JoinRsp,
   medalFor,
+  type PublishCourseRsp,
   type RunReq,
   type RunRsp,
   type ShareReq,
   type ShareRsp,
 } from '../shared/api.ts'
 import {dailyCourse} from '../shared/bot.ts'
+import {
+  type CommunityCourse,
+  parseLayout,
+  proveCourse,
+} from '../shared/community.ts'
 import {
   addDays,
   type DayKey,
@@ -66,6 +73,8 @@ type AnyRsp =
   | DayRsp
   | RunRsp
   | ShareRsp
+  | CheckCourseRsp
+  | PublishCourseRsp
   | UiResponse
   | TriggerResponse
   | ErrorRsp
@@ -130,6 +139,18 @@ async function route(
       case Endpoint.OnMenuNewPost:
         rsp = await routeMenuNewPost()
         break
+      case Endpoint.CheckCourse:
+        rsp = {
+          frames: checkCommunity(await readJson<unknown>(reqMsg)).proof.bot
+            .frames,
+        }
+        break
+      case Endpoint.PublishCourse:
+        rsp = await publishCommunity(await readJson<unknown>(reqMsg))
+        break
+      case Endpoint.OnRemoveCourse:
+        rsp = await removeCommunity()
+        break
       case Endpoint.OnAppInstall:
       case Endpoint.OnDailyPost:
         await ensureDayPost(dayKey())
@@ -154,7 +175,83 @@ function postDay(): DayKey {
   return isDayKey(day) ? day : dayKey()
 }
 
+const courseKey = (id: string) => `community-course:${id}`
+
+function checkCommunity(body: unknown) {
+  const layout = parseLayout(body)
+  if (!layout)
+    throw new HttpError(400, 'Enter a valid title and eight valid sectors.')
+  const proof = proveCourse(layout)
+  if (!proof)
+    throw new HttpError(
+      422,
+      'The test pilot could not finish. Try changing the wind or obstacles.',
+    )
+  return {layout, proof}
+}
+
+async function publishCommunity(body: unknown): Promise<PublishCourseRsp> {
+  const {username, userId} = context
+  if (!username || !userId)
+    throw new HttpError(401, 'Sign in to publish a course.')
+  const {layout} = checkCommunity(body)
+  const reservation = await redis.set(`community-publish:${userId}`, '1', {
+    nx: true,
+    expiration: new Date(Date.now() + 60 * 60 * 1000),
+  })
+  if (reservation !== 'OK')
+    throw new HttpError(429, 'You can publish one course per hour.')
+  const id = randomUUID()
+  const record: CommunityCourse = {id, creator: username, layout}
+  await redis.set(courseKey(id), JSON.stringify(record))
+  const post = await reddit.submitCustomPost({
+    title: `Updraft Workshop · ${layout.title}`,
+    postData: {community: id},
+    textFallback: {
+      text: `A community paper-plane race designed by u/${username}.`,
+    },
+  })
+  await redis.set(`community-post:${post.id}`, id)
+  return {url: post.url}
+}
+
+async function postCommunity(): Promise<CommunityCourse | undefined> {
+  const id = context.postData?.community
+  if (id === undefined) return undefined
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id))
+    throw new HttpError(404, 'Course unavailable.')
+  const record = await redis.get(courseKey(id))
+  if (!record) throw new HttpError(404, 'Course unavailable.')
+  return JSON.parse(record) as CommunityCourse
+}
+
+async function removeCommunity(): Promise<UiResponse> {
+  const {username, subredditName, postId} = context
+  if (!username || !subredditName || !postId)
+    throw new HttpError(403, 'Moderator access required.')
+  const mods = await reddit
+    .getModerators({subredditName, username, limit: 1})
+    .all()
+  if (
+    !mods.some(
+      mod =>
+        mod.username === username &&
+        mod.moderatorInfo.modPermissions.some(
+          p => p === 'all' || p === 'posts',
+        ),
+    )
+  )
+    throw new HttpError(403, 'Post moderation permission required.')
+  const id = await redis.get(`community-post:${postId}`)
+  if (!id) return {showToast: {text: 'This is not a community course.'}}
+  await (await reddit.getPostById(postId)).remove()
+  await redis.del(courseKey(id))
+  return {showToast: {text: 'Community course removed.', appearance: 'success'}}
+}
+
 async function routeDay(): Promise<DayRsp> {
+  const community = await postCommunity()
+  if (community) return communityInfo(community)
   const day = postDay()
   const today = dayKey()
   const user = context.username ?? null
@@ -246,8 +343,77 @@ async function routeDay(): Promise<DayRsp> {
   }
 }
 
+async function communityInfo(community: CommunityCourse): Promise<DayRsp> {
+  const key = `community:${community.id}`
+  const day = dayKey()
+  const username = context.username ?? null
+  const {par} = checkCommunity(community.layout).proof
+  const [board, players, flights, frames, rank, input] = await Promise.all([
+    dbBoard(key, ghostCount),
+    dbPlayers(key),
+    dbFlights(key),
+    username ? dbBest(key, username) : undefined,
+    username ? dbRank(key, username) : undefined,
+    username ? dbInput(key, username) : undefined,
+  ])
+  return {
+    community,
+    day,
+    today: day,
+    username,
+    par,
+    players,
+    flights,
+    board: board.slice(0, 10),
+    ghosts: await dbGhosts(key, board),
+    me:
+      frames !== undefined && rank !== undefined && input
+        ? {frames, rank, input}
+        : null,
+    yesterday: [],
+    myComment: null,
+    streak: 0,
+    week: null,
+    weekLog: null,
+    joined: true,
+  }
+}
+
 async function routeRun(req: RunReq): Promise<RunRsp> {
   if (!isValidInput(req?.input)) throw new HttpError(400, 'bad input')
+  const community = await postCommunity()
+  if (community) {
+    const key = `community:${community.id}`
+    const {course, par} = checkCommunity(community.layout).proof
+    const result = simulate(course, req.input)
+    const user = context.username
+    const saved = Boolean(user && result.status === 'finished')
+    const improved =
+      user && saved
+        ? await dbSaveRun(key, user, result.frames, req.input)
+        : false
+    const [, best, rank, players] = await Promise.all([
+      dbCountFlight(key),
+      user ? dbBest(key, user) : undefined,
+      user ? dbRank(key, user) : undefined,
+      dbPlayers(key),
+    ])
+    return {
+      status: result.status,
+      frames: result.frames,
+      progress: result.progress,
+      rings: result.rings,
+      medal:
+        result.status === 'finished' ? medalFor(result.frames, par) : 'none',
+      saved,
+      improved,
+      best: best ?? null,
+      rank: rank ?? null,
+      players,
+      beat: null,
+      streak: 0,
+    }
+  }
   const day = postDay()
   const today = dayKey()
   const {course, par} = dailyCourse(day)
@@ -370,6 +536,11 @@ async function routeJoin(): Promise<JoinRsp> {
 }
 
 async function routeShare(req: ShareReq): Promise<ShareRsp> {
+  if (context.postData?.community !== undefined)
+    throw new HttpError(
+      400,
+      'Daily comment sharing is not available on community courses.',
+    )
   const user = context.username
   const t3 = context.postId
   if (!user || !t3) throw new HttpError(401, 'log in to share')
@@ -446,8 +617,12 @@ async function routeMenuNewPost(): Promise<UiResponse> {
 
 async function readJson<T>(reqMsg: IncomingMessage): Promise<T> {
   const chunks: Uint8Array[] = []
-  reqMsg.on('data', chunk => chunks.push(chunk))
-  await once(reqMsg, 'end')
+  let size = 0
+  for await (const chunk of reqMsg.iterator({destroyOnReturn: false})) {
+    size += chunk.length
+    if (size > 32_768) throw new HttpError(413, 'Request is too large.')
+    chunks.push(chunk)
+  }
   try {
     return JSON.parse(`${Buffer.concat(chunks)}`)
   } catch {

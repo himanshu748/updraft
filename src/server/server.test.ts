@@ -8,10 +8,16 @@ import {
   Endpoint,
   type ErrorRsp,
   type JoinRsp,
+  type PublishCourseRsp,
   type RunRsp,
   type ShareRsp,
 } from '../shared/api.ts'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
+import {
+  authoredCourse,
+  type Layout,
+  starterSectors,
+} from '../shared/community.ts'
 import {addDays, dayKey, mondayOf} from '../shared/day.ts'
 import {type RunInput, simulate} from '../shared/sim.ts'
 import {weekScore} from '../shared/week.ts'
@@ -39,14 +45,15 @@ before(async () => {
   server = createServer(async (req, rsp) => {
     const username = req.headers['x-user'] as string | undefined
     const day = req.headers['x-day'] as string | undefined
+    const community = req.headers['x-community'] as string | undefined
     await runWithContext(
       {
         appName: 'updraft',
         postId: 't3_123',
         subredditName: 'updraft_dev',
-        userId: username ? 't2_123' : undefined,
+        userId: username ? `t2_${username}` : undefined,
         username,
-        postData: day ? {day} : undefined,
+        postData: community ? {community} : day ? {day} : undefined,
       } as unknown as Context,
       () => onReq(req, rsp),
     )
@@ -69,11 +76,12 @@ after(async () => {
 
 async function call<T>(
   endpoint: string,
-  opts: {user?: string; day?: string; body?: unknown} = {},
+  opts: {user?: string; day?: string; community?: string; body?: unknown} = {},
 ): Promise<{status: number; json: T}> {
   const headers: Record<string, string> = {}
   if (opts.user) headers['x-user'] = opts.user
   if (opts.day) headers['x-day'] = opts.day
+  if (opts.community) headers['x-community'] = opts.community
   const rsp = await fetch(`${serverURL}/${endpoint}`, {
     method: opts.body === undefined ? 'GET' : 'POST',
     headers,
@@ -83,6 +91,88 @@ async function call<T>(
 }
 
 const best = (day: string): RunInput => autopilot(dailyCourse(day).course)
+
+test('a verified community design publishes one race, saves isolated times, and can be removed by a post moderator', async () => {
+  const layout: Layout = {
+    title: 'Paper Ridge',
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  }
+  const creator = 'workshop-author'
+  const submit = reddit.submitCustomPost
+  const getPost = reddit.getPostById
+  const getMods = reddit.getModerators
+  let community = ''
+  let removed = false
+  reddit.submitCustomPost = (async (opts: {postData: {community: string}}) => {
+    community = opts.postData.community
+    return {id: 't3_123', url: 'https://reddit.example/post'}
+  }) as unknown as typeof reddit.submitCustomPost
+  reddit.getModerators = (({username}: {username: string}) => ({
+    all: async () =>
+      username === 'mod'
+        ? [{username, moderatorInfo: {modPermissions: ['posts']}}]
+        : [],
+  })) as unknown as typeof reddit.getModerators
+  reddit.getPostById = (async () => ({
+    remove: async () => {
+      removed = true
+    },
+  })) as unknown as typeof reddit.getPostById
+  try {
+    assert.equal(
+      (await call(Endpoint.PublishCourse, {body: layout})).status,
+      401,
+    )
+    assert.equal(
+      (
+        await call(Endpoint.PublishCourse, {
+          user: creator,
+          body: {...layout, sectors: []},
+        })
+      ).status,
+      400,
+    )
+    const publish = await call<PublishCourseRsp>(Endpoint.PublishCourse, {
+      user: creator,
+      body: layout,
+    })
+    assert.equal(publish.status, 200)
+    assert.equal(publish.json.url, 'https://reddit.example/post')
+    assert.equal(
+      (await call(Endpoint.PublishCourse, {user: creator, body: layout}))
+        .status,
+      429,
+    )
+    const run = await call<RunRsp>(Endpoint.Run, {
+      user: creator,
+      community,
+      body: {day: today, input: autopilot(authoredCourse(layout))},
+    })
+    assert.equal(run.json.status, 'finished')
+    assert.equal(run.json.saved, true)
+    const {json} = await call<DayRsp>(Endpoint.Day, {user: creator, community})
+    assert.equal(json.community?.layout.title, layout.title)
+    assert.equal(json.board[0]?.name, creator)
+    assert.equal(json.week, null)
+    assert.equal(await dbBest(today, creator), undefined)
+    assert.equal(
+      (await call(Endpoint.OnRemoveCourse, {user: creator, body: {}})).status,
+      403,
+    )
+    assert.equal(removed, false)
+    assert.equal(
+      (await call(Endpoint.OnRemoveCourse, {user: 'mod', body: {}})).status,
+      200,
+    )
+    assert.equal(removed, true)
+    assert.equal((await call(Endpoint.Day, {community})).status, 404)
+  } finally {
+    reddit.submitCustomPost = submit
+    reddit.getPostById = getPost
+    reddit.getModerators = getMods
+  }
+})
 /** Same route as the autopilot but releasing late, so it lands a slower (or no) time. */
 function slower(input: RunInput): RunInput {
   return {...input, lx: input.lx + 30}

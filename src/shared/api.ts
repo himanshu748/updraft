@@ -1,4 +1,5 @@
 import type {Par} from './bot.ts'
+import type {CommunityCourse} from './community.ts'
 import type {DayKey} from './day.ts'
 import type {FlightStatus, RunInput} from './sim.ts'
 
@@ -14,6 +15,7 @@ export type Ghost = {name: string; frames: number; input: RunInput}
 
 /** Everything a post needs to render: its day, the board and ghosts to race. */
 export type DayRsp = {
+  community?: CommunityCourse
   day: DayKey
   today: DayKey
   username: string | null
@@ -65,6 +67,8 @@ export type ShareReq = {day: DayKey}
 /** `existing` when your best was already commented, so nothing new was posted. */
 export type ShareRsp = {commentUrl: string; existing: boolean}
 export type JoinRsp = {joined: true}
+export type CheckCourseRsp = {frames: number}
+export type PublishCourseRsp = {url: string}
 
 export type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]
 export const Endpoint = {
@@ -72,8 +76,11 @@ export const Endpoint = {
   Run: 'api/run',
   Share: 'api/share',
   Join: 'api/join',
+  CheckCourse: 'api/community/check',
+  PublishCourse: 'api/community/publish',
   OnAppInstall: 'internal/on/app/install',
   OnMenuNewPost: 'internal/on/menu/new-post',
+  OnRemoveCourse: 'internal/on/menu/remove-course',
   OnDailyPost: 'internal/scheduler/daily-post',
 } as const
 
@@ -82,8 +89,11 @@ export const EndpointMethod = {
   [Endpoint.Run]: 'POST',
   [Endpoint.Share]: 'POST',
   [Endpoint.Join]: 'POST',
+  [Endpoint.CheckCourse]: 'POST',
+  [Endpoint.PublishCourse]: 'POST',
   [Endpoint.OnAppInstall]: 'POST',
   [Endpoint.OnMenuNewPost]: 'POST',
+  [Endpoint.OnRemoveCourse]: 'POST',
   [Endpoint.OnDailyPost]: 'POST',
 } as const satisfies {[endpoint: string]: 'GET' | 'POST'}
 

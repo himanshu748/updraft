@@ -6,6 +6,7 @@ import {
 } from '@devvit/web/client'
 import type {DayRsp, Ghost, RunRsp} from '../shared/api.ts'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
+import {proveCourse} from '../shared/community.ts'
 import {
   countdown,
   type DayKey,
@@ -104,6 +105,9 @@ let canSubmit = isDayKey(postDate)
 let courseGoal: number | null = null
 let flightGoal: number | null = null
 let info: DayRsp | undefined
+let communityFlight: ReturnType<typeof proveCourse>
+const currentCourse = () => communityFlight ?? dailyCourse(day)
+const storageCourse = () => info?.community?.id ?? day
 let joinFailed = false
 let nextDayRequest = 0
 let appliedDayRequest = 0
@@ -122,7 +126,7 @@ let parGhost: {day: DayKey; ghost: Ghost} | undefined
 
 function parPilotGhost(): Ghost {
   if (parGhost?.day !== day) {
-    const {course, bot} = dailyCourse(day)
+    const {course, bot} = currentCourse()
     parGhost = {
       day,
       ghost: {name: parPilot, frames: bot.frames, input: autopilot(course)},
@@ -147,16 +151,30 @@ async function init(): Promise<void> {
     canSubmit = true
   } catch (err) {
     console.warn(`offline; ${err}`)
+    if (context?.postData?.community !== undefined) {
+      hud.hint.textContent = 'This community course is unavailable.'
+      hud.hint.hidden = false
+      return
+    }
+  }
+  if (info?.community) {
+    communityFlight = proveCourse(info.community.layout)
+    const week = document.querySelector<HTMLElement>('#daily-week')
+    if (week) week.hidden = true
+    const boardHeading = document.querySelector<HTMLElement>('#board-heading')
+    if (boardHeading) boardHeading.textContent = 'Course leaderboard'
   }
   requestedRival = storedRival()
   try {
-    courseGoal = parseGoal(localStorage.getItem(goalKey(day)) ?? '')
+    courseGoal = parseGoal(localStorage.getItem(goalKey(storageCourse())) ?? '')
   } catch {}
   hud.goalSeconds.max = String(maxGoalSeconds)
   renderGoal()
-  const {course} = dailyCourse(day)
+  const {course} = currentCourse()
   scene = new Scene(course)
-  hud.name.textContent = `${prettyDay(day)} · ${course.name}`
+  hud.name.textContent = info?.community
+    ? `${course.name} · Community course`
+    : `${prettyDay(day)} · ${course.name}`
   renderPar()
   renderBoard()
   reset()
@@ -164,7 +182,7 @@ async function init(): Promise<void> {
 }
 
 function renderPar(): void {
-  const {par} = dailyCourse(day)
+  const {par} = currentCourse()
   const lines = [`🥇 par ${formatTime(par.gold)}`]
   if (info?.me) lines.push(`best ${formatTime(info.me.frames)}`)
   hud.par.replaceChildren(
@@ -178,7 +196,7 @@ function renderPar(): void {
 
 function storedRival(): string | null {
   try {
-    return localStorage.getItem(`updraft:rival:${day}`)
+    return localStorage.getItem(`updraft:rival:${storageCourse()}`)
   } catch {
     return null
   }
@@ -187,7 +205,7 @@ function storedRival(): string | null {
 function chooseRival(name: string): void {
   requestedRival = name
   try {
-    localStorage.setItem(`updraft:rival:${day}`, name)
+    localStorage.setItem(`updraft:rival:${storageCourse()}`, name)
   } catch {}
   renderBoard()
   if (mode === 'aim') reset()
@@ -303,7 +321,7 @@ function renderWeek(): void {
 }
 
 function reset(): void {
-  const {course} = dailyCourse(day)
+  const {course} = currentCourse()
   flight = new Flight(course, -1, 0)
   recorder = new InputRecorder()
   trail = []
@@ -369,7 +387,7 @@ function reset(): void {
 }
 
 function launch(): void {
-  const {course} = dailyCourse(day)
+  const {course} = currentCourse()
   flight = new Flight(course, aim.lx, aim.ly)
   flightGoal = courseGoal
   mode = 'flying'
@@ -429,7 +447,7 @@ async function finish(): Promise<void> {
     toggles: [...recorder.toggles],
   }
   const ok = flight.status === 'finished'
-  crashMarker.record(flight)
+  crashMarker.record(storageCourse(), flight)
   if (ok) sfx.finish()
   else {
     sfx.crash()
@@ -597,7 +615,8 @@ function showCard(
   }
   hud.verification.textContent = verification
   const loggedIn = Boolean(info?.username)
-  hud.share.hidden = pending || !loggedIn || !(rsp?.best ?? info?.me)
+  hud.share.hidden =
+    Boolean(info?.community) || pending || !loggedIn || !(rsp?.best ?? info?.me)
   renderShare()
   hud.join.hidden = pending || !loggedIn || Boolean(info?.joined)
   if (!hud.join.hidden) {
@@ -680,7 +699,8 @@ function draw(now: number): void {
     alpha: 1,
     trail,
   })
-  const marker = mode === 'flying' ? crashMarker.position(day) : undefined
+  const marker =
+    mode === 'flying' ? crashMarker.position(storageCourse()) : undefined
   scene.draw(ctx, cam, frame, planes, flight.rings, marker)
   drawScraps(ctx, cam, scraps)
   if (mode === 'aim') drawAim(cam, bob)
@@ -727,7 +747,7 @@ function drawAim(cam: Camera, bob: number): void {
     if (!aimFrom) drawThrowCue(u, px, py)
     return
   }
-  const preview = new Flight(dailyCourse(day).course, aim.lx, aim.ly)
+  const preview = new Flight(currentCourse().course, aim.lx, aim.ly)
   ctx.fillStyle = 'rgba(255,255,255,0.9)'
   for (let i = 0; i < 70 && preview.status === 'flying'; i++) {
     preview.step(false)
@@ -963,7 +983,7 @@ function setGoal(value: number | null): void {
   courseGoal = value
   let stored = false
   try {
-    const key = goalKey(day)
+    const key = goalKey(storageCourse())
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, String(value))
     stored = true
@@ -978,7 +998,7 @@ function setGoal(value: number | null): void {
 }
 
 function renderNext(): void {
-  const show = mode === 'done' && !hud.card.hidden
+  const show = !info?.community && mode === 'done' && !hud.card.hidden
   hud.next.hidden = !show
   if (show) hud.next.textContent = `Next course in ${countdown()}`
 }

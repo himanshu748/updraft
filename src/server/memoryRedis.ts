@@ -29,9 +29,13 @@ export function installMemoryRedis(redis: Redis): () => void {
   const original = {...redis}
   const fake: Partial<Redis> = {
     get: async k => strings.get(k),
-    set: async (k, v) => {
+    set: async (k, v, options) => {
+      if (options?.nx && strings.has(k)) return ''
       strings.set(k, v)
       return 'OK'
+    },
+    del: async (...keys) => {
+      for (const key of keys) strings.delete(key)
     },
     incrBy: async (k, n) => {
       const v = Number(strings.get(k) ?? 0) + n

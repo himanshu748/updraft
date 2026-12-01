@@ -1,14 +1,17 @@
 import {
+  type CheckCourseRsp,
   type DayRsp,
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
   type JoinRsp,
+  type PublishCourseRsp,
   type RunReq,
   type RunRsp,
   type ShareReq,
   type ShareRsp,
 } from '../shared/api.ts'
+import type {Layout} from '../shared/community.ts'
 
 async function call<T>(
   endpoint: Endpoint,
@@ -52,3 +55,8 @@ export const postShare = (req: ShareReq): Promise<ShareRsp> =>
   callWithTimeout<ShareRsp>(Endpoint.Share, 8000, req)
 export const postJoin = (): Promise<JoinRsp> =>
   callWithTimeout<JoinRsp>(Endpoint.Join, 8000)
+
+export const checkLayout = (layout: Layout): Promise<CheckCourseRsp> =>
+  callWithTimeout<CheckCourseRsp>(Endpoint.CheckCourse, 8000, layout)
+export const publishLayout = (layout: Layout): Promise<PublishCourseRsp> =>
+  callWithTimeout<PublishCourseRsp>(Endpoint.PublishCourse, 12000, layout)

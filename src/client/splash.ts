@@ -1,6 +1,7 @@
 import {context, requestExpandedMode} from '@devvit/web/client'
 import type {DayRsp} from '../shared/api.ts'
 import {dailyCourse} from '../shared/bot.ts'
+import {authoredCourse} from '../shared/community.ts'
 import {groundAt} from '../shared/course.ts'
 import {
   countdown,
@@ -14,6 +15,7 @@ import {flightBriefing} from './briefing.ts'
 import {fetchDay} from './fetch.ts'
 import {type Camera, drawPlane, ghostColors} from './render.ts'
 import {parPilot, personalBest, pickRaceTarget, pilotName} from './rival.ts'
+import {installWorkshop} from './workshop.ts'
 
 const canvas = document.getElementById('map') as HTMLCanvasElement
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
@@ -25,6 +27,7 @@ const countdownEl = document.getElementById('countdown') as HTMLElement
 const podium = document.getElementById('podium') as HTMLElement
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 const postDay = context?.postData?.day
+const communityPost = context?.postData?.community !== undefined
 const initialDay = dayKey()
 const previewDay = isDayKey(postDay) ? postDay : initialDay
 
@@ -32,7 +35,7 @@ startBtn.addEventListener('click', ev => {
   try {
     requestExpandedMode(ev, 'game')
   } catch {
-    location.href = 'game.html'
+    location.href = `game.html${location.search}`
   }
 })
 
@@ -51,7 +54,9 @@ function paintBackdrop(w: number, h: number): void {
   backdropW = w
   backdropH = h
   const b = backdrop.getContext('2d') as CanvasRenderingContext2D
-  const {course} = dailyCourse(info?.day ?? previewDay)
+  const course = info?.community
+    ? authoredCourse(info.community.layout)
+    : dailyCourse(info?.day ?? previewDay).course
   const t = course.theme
   const sx = (x: number): number => (x / (course.finishX + 200)) * w
   const sy = (y: number): number => h - (y / 760) * h
@@ -156,6 +161,7 @@ function storedRival(day: string): string | null {
 }
 
 function renderCountdown(): void {
+  if (communityPost || info?.community) return
   countdownEl.textContent = `Next course in ${countdown()}`
 }
 
@@ -174,10 +180,27 @@ async function init(): Promise<void> {
   try {
     info = await fetchDay()
   } catch {
+    if (communityPost) {
+      title.textContent = 'Community course unavailable'
+      startBtn.disabled = true
+      countdownEl.hidden = true
+      stats.textContent = ''
+    }
     return
   }
   backdropW = 0
-  const parts = renderCourse(info.day)
+  const parts = info.community
+    ? [
+        `Designed by u/${info.community.creator}`,
+        `🥇 par ${formatTime(info.par.gold)}`,
+      ]
+    : renderCourse(info.day)
+  if (info.community) {
+    title.textContent = info.community.layout.title
+    blurb.textContent = flightBriefing(authoredCourse(info.community.layout))
+    countdownEl.textContent = 'Community race · separate leaderboard'
+    startBtn.textContent = 'Fly this course'
+  }
   if (info.players)
     parts.push(`${info.players} pilot${info.players > 1 ? 's' : ''}`)
   if (info.board[0])
@@ -200,7 +223,7 @@ async function init(): Promise<void> {
     ? `Yesterday: ${info.yesterday.map((r, i) => `${medals[i]}\u00a0u/${r.name}\u00a0${formatTime(r.frames)}`).join(' · ')}`
     : ''
   podium.hidden = !info.yesterday.length
-  const stored = storedRival(info.day)
+  const stored = storedRival(info.community?.id ?? info.day)
   const rival = pickRaceTarget(
     info.ghosts,
     info.username,
@@ -220,4 +243,5 @@ window.addEventListener('resize', () => {
 })
 setInterval(renderCountdown, 1000)
 requestAnimationFrame(loop)
+installWorkshop()
 void init()
