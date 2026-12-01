@@ -15,6 +15,16 @@
     }
   },
   "server": {},
+  "settings": {
+    "global": {
+      "featuredCoursePostId": {
+        "type": "string",
+        "label": "Featured community course post ID",
+        "helpText": "Enter the t3_ post ID of an Updraft community course in r/updraft_daily_dev. Leave blank to use the moderator selection.",
+        "defaultValue": ""
+      }
+    }
+  },
   "menu": {
     "items": [
       {
