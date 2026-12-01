@@ -372,6 +372,17 @@ async function readFeaturedCourse(id: string | undefined) {
   if (record) return JSON.parse(record) as CommunityCourse
 }
 
+async function isVisibleCommunityPost(postId: `t3_${string}`) {
+  const post = await reddit.getPostById(postId).catch(() => undefined)
+  return Boolean(
+    post &&
+      post.subredditName.toLowerCase() === featuredSubreddit &&
+      !post.removed &&
+      !post.spam &&
+      !post.removedByCategory,
+  )
+}
+
 async function recapEntries<T>(
   day: DayKey,
   kind: 'finishes' | 'challenges',
@@ -401,13 +412,13 @@ async function communityRecap(
     }),
     recapEntries(day, 'challenges', async member => {
       const [postId, id] = member.split(':')
-      const post = postId && coursePostId(postId)
-      if (!post) return
+      const challengePostId = postId && coursePostId(postId)
+      if (!challengePostId) return
       const course = await readFeaturedCourse(id)
-      if (course)
+      if (course && (await isVisibleCommunityPost(challengePostId)))
         return {
           title: course.layout.title,
-          url: `https://www.reddit.com/r/${featuredSubreddit}/comments/${post.slice(3)}/`,
+          url: `https://www.reddit.com/r/${featuredSubreddit}/comments/${challengePostId.slice(3)}/`,
         }
     }),
   ])
@@ -424,15 +435,7 @@ async function configuredFeaturedCourse(): Promise<
   const course = await readFeaturedCourse(
     await redis.get(`community-post:${postId}`),
   )
-  if (!course) return
-  const post = await reddit.getPostById(postId)
-  if (
-    post.subredditName.toLowerCase() === featuredSubreddit &&
-    !post.removed &&
-    !post.spam &&
-    !post.removedByCategory
-  )
-    return course
+  if (course && (await isVisibleCommunityPost(postId))) return course
 }
 
 async function featuredCommunity(): Promise<CommunityCourse | undefined> {

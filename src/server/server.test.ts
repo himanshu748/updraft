@@ -28,7 +28,14 @@ import {
 import {addDays, dayKey, mondayOf} from '../shared/day.ts'
 import {type RunInput, simulate} from '../shared/sim.ts'
 import {weekScore} from '../shared/week.ts'
-import {dbBest, dbInput, dbSaveRun, dbSetWeek, dbWeekBoard} from './db.ts'
+import {
+  dbBest,
+  dbInput,
+  dbRecordCommunityChallenge,
+  dbSaveRun,
+  dbSetWeek,
+  dbWeekBoard,
+} from './db.ts'
 import {installMemoryRedis} from './memoryRedis.ts'
 import {onReq} from './server.ts'
 
@@ -139,6 +146,21 @@ test('the Sunday daily recap ranks community finishes and links that UTC week’
     )
   t.mock.timers.enable({apis: ['Date'], now: new Date(`${sunday}T23:59:59Z`)})
   const submit = reddit.submitCustomPost
+  const getPost = reddit.getPostById
+  reddit.getPostById = (async (id: string) => {
+    if (id === 't3_missing') throw new Error('Post not found')
+    return {
+      subredditName: 'updraft_daily_dev',
+      removed: id === 't3_removed',
+      spam: id === 't3_spam',
+      removedByCategory:
+        id === 't3_filtered'
+          ? 'automod_filtered'
+          : id === 't3_deleted'
+            ? 'deleted'
+            : undefined,
+    }
+  }) as unknown as typeof reddit.getPostById
   let posts = 0
   reddit.submitCustomPost = (async (opts: Parameters<typeof submit>[0]) => {
     assert.equal(opts.subredditName, 'updraft_daily_dev')
@@ -209,6 +231,24 @@ test('the Sunday daily recap ranks community finishes and links that UTC week’
       (await recap(sunday, 'foreign')).json.communityRecap,
       undefined,
     )
+    await dbRecordCommunityChallenge(
+      new Date(`${sunday}T23:59:58Z`),
+      't3_older',
+      valley,
+    )
+    for (const id of ['removed', 'spam', 'filtered', 'deleted', 'missing'])
+      await dbRecordCommunityChallenge(
+        new Date(`${sunday}T23:59:59.500Z`),
+        `t3_${id}`,
+        ridge,
+      )
+    assert.deepEqual((await recap(sunday)).json.communityRecap?.challenges, [
+      ...(after.communityRecap?.challenges ?? []),
+      {
+        title: 'Sunday Valley',
+        url: 'https://www.reddit.com/r/updraft_daily_dev/comments/older/',
+      },
+    ])
     await redis.del(`community-course:${valley}`)
     assert.deepEqual((await recap(sunday)).json.communityRecap?.courses, [
       {title: 'Sunday Ridge', finishes: 1},
@@ -223,6 +263,7 @@ test('the Sunday daily recap ranks community finishes and links that UTC week’
     )
   } finally {
     reddit.submitCustomPost = submit
+    reddit.getPostById = getPost
     await redis.del(
       'community-featured',
       ...ids.map(id => `community-course:${id}`),
