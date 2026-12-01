@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {createHash, randomUUID} from 'node:crypto'
 import type {IncomingMessage, ServerResponse} from 'node:http'
 import {context, reddit, redis} from '@devvit/web/server'
 import type {
@@ -12,6 +12,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type Ghost,
   type JoinRsp,
   medalFor,
   type PublishCourseRsp,
@@ -125,7 +126,7 @@ async function route(
   } else {
     switch (endpoint) {
       case Endpoint.Day:
-        rsp = await routeDay()
+        rsp = await routeDay(new URLSearchParams(reqMsg.url?.split('?')[1]))
         break
       case Endpoint.Run:
         rsp = await routeRun(await readJson<RunReq>(reqMsg))
@@ -150,6 +151,9 @@ async function route(
         break
       case Endpoint.OnRemoveCourse:
         rsp = await removeCommunity()
+        break
+      case Endpoint.OnFeatureCourse:
+        rsp = await featureCommunity()
         break
       case Endpoint.OnAppInstall:
       case Endpoint.OnDailyPost:
@@ -176,6 +180,9 @@ function postDay(): DayKey {
 }
 
 const courseKey = (id: string) => `community-course:${id}`
+const featuredKey = 'community-featured'
+const featureEnabled = () =>
+  context.subredditName?.toLowerCase() === 'updraft_daily_dev'
 
 function checkCommunity(body: unknown) {
   const layout = parseLayout(body)
@@ -225,7 +232,7 @@ async function postCommunity(): Promise<CommunityCourse | undefined> {
   return JSON.parse(record) as CommunityCourse
 }
 
-async function removeCommunity(): Promise<UiResponse> {
+async function requirePostModerator() {
   const {username, subredditName, postId} = context
   if (!username || !subredditName || !postId)
     throw new HttpError(403, 'Moderator access required.')
@@ -242,6 +249,11 @@ async function removeCommunity(): Promise<UiResponse> {
     )
   )
     throw new HttpError(403, 'Post moderation permission required.')
+  return postId
+}
+
+async function removeCommunity(): Promise<UiResponse> {
+  const postId = await requirePostModerator()
   const id = await redis.get(`community-post:${postId}`)
   if (!id) return {showToast: {text: 'This is not a community course.'}}
   await (await reddit.getPostById(postId)).remove()
@@ -249,13 +261,90 @@ async function removeCommunity(): Promise<UiResponse> {
   return {showToast: {text: 'Community course removed.', appearance: 'success'}}
 }
 
-async function routeDay(): Promise<DayRsp> {
+async function featuredCommunity(): Promise<CommunityCourse | undefined> {
+  if (!featureEnabled()) return
+  const id = await redis.get(featuredKey)
+  if (!id) return
+  const record = await redis.get(courseKey(id))
+  if (record) return JSON.parse(record) as CommunityCourse
+}
+
+async function featureCommunity(): Promise<UiResponse> {
+  if (!featureEnabled()) throw new HttpError(404, 'Featuring is unavailable.')
+  const postId = await requirePostModerator()
+  const id = await redis.get(`community-post:${postId}`)
+  if (!id || !(await redis.get(courseKey(id))))
+    return {showToast: {text: 'This is not an available community course.'}}
+  await redis.set(featuredKey, id)
+  return {
+    showToast: {text: 'Community course featured.', appearance: 'success'},
+  }
+}
+
+const parRival = 'par pilot'
+const ghostId = (ghost: Ghost) =>
+  createHash('sha256')
+    .update(JSON.stringify([ghost.name, ghost.frames, ghost.input]))
+    .digest('hex')
+
+async function routeDay(query: URLSearchParams): Promise<DayRsp> {
+  if (query.has('featured')) {
+    const community = await featuredCommunity()
+    if (
+      !community ||
+      community.id !== query.get('featured') ||
+      context.postData?.community !== undefined
+    )
+      throw new HttpError(404, 'Featured chase unavailable.')
+    const selected = query.get('rival')
+    const requested = query.get('ghost')
+    const result = await communityInfo(community)
+    if (selected === parRival && requested === 'par') return result
+    if (!selected || selected === context.username || !requested)
+      throw new HttpError(404, 'Featured ghost unavailable.')
+    const key = `community:${community.id}`
+    const [frames, input] = await Promise.all([
+      dbBest(key, selected),
+      dbInput(key, selected),
+    ])
+    const ghost =
+      frames !== undefined && input
+        ? {name: selected, frames, input}
+        : undefined
+    if (!ghost || ghostId(ghost) !== requested)
+      throw new HttpError(404, 'Featured ghost unavailable.')
+    return {
+      ...result,
+      ghosts: [
+        ghost,
+        ...result.ghosts.filter(entry => entry.name !== selected),
+      ],
+    }
+  }
   const community = await postCommunity()
   if (community) return communityInfo(community)
   const day = postDay()
   const today = dayKey()
   const user = context.username ?? null
   const {par} = dailyCourse(day)
+  const feature =
+    day === today
+      ? await featuredCommunity()
+          .then(async course => {
+            if (!course) return
+            const key = `community:${course.id}`
+            const ghosts = await dbGhosts(key, await dbBoard(key, ghostCount))
+            const rival = ghosts.find(ghost => ghost.name !== user)
+            return {
+              courseId: course.id,
+              ghostId: rival ? ghostId(rival) : 'par',
+              title: course.layout.title,
+              creator: course.creator,
+              rival: rival?.name ?? parRival,
+            }
+          })
+          .catch(() => undefined)
+      : undefined
   const board = await dbBoard(day, ghostCount).catch(() => {
     console.warn('current rankings unavailable')
     return null
@@ -310,6 +399,7 @@ async function routeDay(): Promise<DayRsp> {
     }
   }
   return {
+    ...(feature ? {featured: feature} : {}),
     day,
     today,
     username: user,
@@ -381,7 +471,13 @@ async function communityInfo(community: CommunityCourse): Promise<DayRsp> {
 
 async function routeRun(req: RunReq): Promise<RunRsp> {
   if (!isValidInput(req?.input)) throw new HttpError(400, 'bad input')
-  const community = await postCommunity()
+  let community = await postCommunity()
+  if (req.featuredCourse !== undefined) {
+    const featured = await featuredCommunity()
+    if (community || !featured || req.featuredCourse !== featured.id)
+      throw new HttpError(409, 'Featured course changed. Reopen the chase.')
+    community = featured
+  }
   if (community) {
     const key = `community:${community.id}`
     const {course, par} = checkCommunity(community.layout).proof

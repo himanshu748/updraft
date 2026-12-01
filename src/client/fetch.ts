@@ -4,6 +4,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type FeaturedChase,
   type JoinRsp,
   type PublishCourseRsp,
   type RunReq,
@@ -17,9 +18,10 @@ async function call<T>(
   endpoint: Endpoint,
   body?: unknown,
   signal?: AbortSignal,
+  query = '',
 ): Promise<T> {
   const method = EndpointMethod[endpoint]
-  const rsp = await fetch(`/${endpoint}`, {
+  const rsp = await fetch(`/${endpoint}${query}`, {
     method,
     headers:
       method === 'POST' ? {'Content-Type': 'application/json'} : undefined,
@@ -35,18 +37,26 @@ async function callWithTimeout<T>(
   endpoint: Endpoint,
   timeoutMs: number,
   body?: unknown,
+  query = '',
 ): Promise<T> {
   const request = new AbortController()
   const timeout = setTimeout(() => request.abort(), timeoutMs)
   try {
-    return await call<T>(endpoint, body, request.signal)
+    return await call<T>(endpoint, body, request.signal, query)
   } finally {
     clearTimeout(timeout)
   }
 }
 
-export const fetchDay = (): Promise<DayRsp> =>
-  callWithTimeout<DayRsp>(Endpoint.Day, 4000)
+export const fetchDay = (featured?: FeaturedChase): Promise<DayRsp> =>
+  callWithTimeout<DayRsp>(
+    Endpoint.Day,
+    4000,
+    undefined,
+    featured
+      ? `?${new URLSearchParams({featured: featured.courseId, ghost: featured.ghostId, rival: featured.rival})}`
+      : '',
+  )
 
 // A timeout cannot tell us whether the server saved the run, so never retry it here.
 export const postRun = (req: RunReq): Promise<RunRsp> =>

@@ -1,5 +1,5 @@
 import {context, requestExpandedMode} from '@devvit/web/client'
-import type {DayRsp} from '../shared/api.ts'
+import {type DayRsp, featuredChaseKey} from '../shared/api.ts'
 import {dailyCourse} from '../shared/bot.ts'
 import {authoredCourse} from '../shared/community.ts'
 import {groundAt} from '../shared/course.ts'
@@ -223,6 +223,29 @@ async function init(): Promise<void> {
     ? `Yesterday: ${info.yesterday.map((r, i) => `${medals[i]}\u00a0u/${r.name}\u00a0${formatTime(r.frames)}`).join(' · ')}`
     : ''
   podium.hidden = !info.yesterday.length
+  if (info.featured) {
+    const feature = document.getElementById('featured-course')
+    const chase = document.getElementById('featured-chase')
+    const name = document.getElementById('featured-name')
+    if (feature && chase && name) {
+      const {title, creator, rival, courseId, ghostId} = info.featured
+      chase.textContent = `Chase ${pilotName(rival)}`
+      name.textContent = `${title} · by u/${creator}`
+      feature.hidden = false
+      chase.addEventListener('click', event => {
+        try {
+          if (!context?.postId) throw Error('No Devvit host')
+          localStorage.setItem(
+            featuredChaseKey(context.postId),
+            JSON.stringify({courseId, ghostId, rival}),
+          )
+          requestExpandedMode(event, 'featured')
+        } catch {
+          location.href = `game.html?${new URLSearchParams({featured: courseId, ghost: ghostId, rival})}`
+        }
+      })
+    }
+  }
   const stored = storedRival(info.community?.id ?? info.day)
   const rival = pickRaceTarget(
     info.ghosts,
