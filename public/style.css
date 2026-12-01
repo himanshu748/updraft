@@ -389,6 +389,10 @@ button[hidden] {
 .splash main button {
   pointer-events: auto;
 }
+.splash main #challenge-link {
+  pointer-events: auto;
+  color: inherit;
+}
 .plate {
   display: grid;
   justify-items: center;

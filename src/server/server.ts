@@ -12,6 +12,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type FeaturedChase,
   type Ghost,
   type JoinRsp,
   medalFor,
@@ -21,7 +22,7 @@ import {
   type ShareReq,
   type ShareRsp,
 } from '../shared/api.ts'
-import {dailyCourse} from '../shared/bot.ts'
+import {autopilot, dailyCourse} from '../shared/bot.ts'
 import {
   type CommunityCourse,
   parseLayout,
@@ -149,6 +150,11 @@ async function route(
         break
       case Endpoint.PublishCourse:
         rsp = await publishCommunity(await readJson<unknown>(reqMsg))
+        break
+      case Endpoint.PublishChallenge:
+        rsp = await publishChallenge(
+          await readJson<Partial<FeaturedChase>>(reqMsg),
+        )
         break
       case Endpoint.OnRemoveCourse:
         rsp = await removeCommunity()
@@ -321,9 +327,9 @@ async function postCommunity(): Promise<CommunityCourse | undefined> {
   if (id === undefined) return undefined
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id))
     throw new HttpError(404, 'Course unavailable.')
-  const record = await redis.get(courseKey(id))
+  const record = await readFeaturedCourse(id)
   if (!record) throw new HttpError(404, 'Course unavailable.')
-  return JSON.parse(record) as CommunityCourse
+  return record
 }
 
 async function requirePostModerator() {
@@ -406,37 +412,135 @@ const ghostId = (ghost: Ghost) =>
     .update(JSON.stringify([ghost.name, ghost.frames, ghost.input]))
     .digest('hex')
 
+type Challenge = {courseId: string; ghost: Ghost}
+const challengeKey = (id: string) => `community-challenge:${id}`
+
+async function featuredGhost(
+  community: CommunityCourse,
+  selected: unknown,
+  requested: unknown,
+): Promise<Ghost | undefined> {
+  if (selected === parRival && requested === 'par') return
+  if (
+    typeof selected !== 'string' ||
+    !selected ||
+    selected === context.username
+  )
+    throw new HttpError(404, 'Featured ghost unavailable.')
+  const key = `community:${community.id}`
+  const [frames, input] = await Promise.all([
+    dbBest(key, selected),
+    dbInput(key, selected),
+  ])
+  const ghost =
+    frames !== undefined && input ? {name: selected, frames, input} : undefined
+  if (!ghost || ghostId(ghost) !== requested)
+    throw new HttpError(404, 'Featured ghost unavailable.')
+  return ghost
+}
+
+async function publishChallenge(
+  req: Partial<FeaturedChase> | null,
+): Promise<PublishCourseRsp> {
+  if (
+    !featureEnabled() ||
+    context.postData?.community !== undefined ||
+    context.postData?.challenge !== undefined
+  )
+    throw new HttpError(404, 'Challenge publishing is unavailable.')
+  if (!context.username || !context.userId)
+    throw new HttpError(401, 'Sign in to create a challenge post.')
+  const community = await featuredCommunity()
+  if (!community || community.id !== req?.courseId)
+    throw new HttpError(404, 'Featured course changed. Reopen the daily post.')
+  const {course} = checkCommunity(community.layout).proof
+  const selected = await featuredGhost(community, req.rival, req.ghostId)
+  const input = selected?.input ?? autopilot(course)
+  const proof = simulate(course, input)
+  if (
+    proof.status !== 'finished' ||
+    (selected && proof.frames !== selected.frames)
+  )
+    throw new HttpError(422, 'This replay could not be verified.')
+  const reservation = await redis.set(
+    `challenge-publish:${context.userId}`,
+    '1',
+    {
+      nx: true,
+      expiration: new Date(Date.now() + 60 * 60 * 1000),
+    },
+  )
+  if (reservation !== 'OK')
+    throw new HttpError(429, 'You can create one challenge post per hour.')
+  const id = randomUUID()
+  const challenge: Challenge = {
+    courseId: community.id,
+    ghost: selected ?? {name: parRival, frames: proof.frames, input},
+  }
+  await redis.set(challengeKey(id), JSON.stringify(challenge))
+  const post = await reddit.submitCustomPost({
+    title: `Updraft Challenge · ${community.layout.title}`,
+    subredditName: featuredSubreddit,
+    textFallback: {
+      text: 'Race a verified ghost in this Updraft community challenge.',
+    },
+    postData: {challenge: id},
+  })
+  return {url: post.url}
+}
+
+async function postChallenge() {
+  const id = context.postData?.challenge
+  if (id === undefined) return
+  if (
+    !featureEnabled() ||
+    typeof id !== 'string' ||
+    !/^[a-f0-9-]{36}$/.test(id)
+  )
+    throw new HttpError(404, 'Challenge unavailable.')
+  const record = await redis.get(challengeKey(id))
+  const challenge = record ? (JSON.parse(record) as Challenge) : undefined
+  const community = await readFeaturedCourse(challenge?.courseId)
+  if (!challenge || !community)
+    throw new HttpError(404, 'Challenge unavailable.')
+  return {community, ghost: challenge.ghost}
+}
+
 async function routeDay(query: URLSearchParams): Promise<DayRsp> {
   if (query.has('featured')) {
     const community = await featuredCommunity()
     if (
       !community ||
       community.id !== query.get('featured') ||
-      context.postData?.community !== undefined
+      context.postData?.community !== undefined ||
+      context.postData?.challenge !== undefined
     )
       throw new HttpError(404, 'Featured chase unavailable.')
-    const selected = query.get('rival')
-    const requested = query.get('ghost')
+    const ghost = await featuredGhost(
+      community,
+      query.get('rival'),
+      query.get('ghost'),
+    )
     const result = await communityInfo(community)
-    if (selected === parRival && requested === 'par') return result
-    if (!selected || selected === context.username || !requested)
-      throw new HttpError(404, 'Featured ghost unavailable.')
-    const key = `community:${community.id}`
-    const [frames, input] = await Promise.all([
-      dbBest(key, selected),
-      dbInput(key, selected),
-    ])
-    const ghost =
-      frames !== undefined && input
-        ? {name: selected, frames, input}
-        : undefined
-    if (!ghost || ghostId(ghost) !== requested)
-      throw new HttpError(404, 'Featured ghost unavailable.')
+    if (!ghost) return result
     return {
       ...result,
       ghosts: [
         ghost,
-        ...result.ghosts.filter(entry => entry.name !== selected),
+        ...result.ghosts.filter(entry => entry.name !== ghost.name),
+      ],
+    }
+  }
+  const challenge = await postChallenge()
+  if (challenge) {
+    const {community, ghost} = challenge
+    const result = await communityInfo(community)
+    return {
+      ...result,
+      challengeRival: ghost.name,
+      ghosts: [
+        ghost,
+        ...result.ghosts.filter(entry => entry.name !== ghost.name),
       ],
     }
   }
@@ -587,7 +691,7 @@ async function communityInfo(community: CommunityCourse): Promise<DayRsp> {
 
 async function routeRun(req: RunReq): Promise<RunRsp> {
   if (!isValidInput(req?.input)) throw new HttpError(400, 'bad input')
-  let community = await postCommunity()
+  let community = (await postChallenge())?.community ?? (await postCommunity())
   if (req.featuredCourse !== undefined) {
     const featured = await featuredCommunity()
     if (community || !featured || req.featuredCourse !== featured.id)
@@ -748,7 +852,10 @@ async function routeJoin(): Promise<JoinRsp> {
 }
 
 async function routeShare(req: ShareReq): Promise<ShareRsp> {
-  if (context.postData?.community !== undefined)
+  if (
+    context.postData?.community !== undefined ||
+    context.postData?.challenge !== undefined
+  )
     throw new HttpError(
       400,
       'Daily comment sharing is not available on community courses.',

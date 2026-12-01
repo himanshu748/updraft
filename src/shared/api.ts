@@ -18,6 +18,7 @@ export const featuredChaseKey = (postId: string) => `updraft:featured:${postId}`
 /** Everything a post needs to render: its day, the board and ghosts to race. */
 export type DayRsp = {
   community?: CommunityCourse
+  challengeRival?: string
   featured?: FeaturedChase & {
     title: string
     creator: CommunityCourse['creator']
@@ -84,6 +85,7 @@ export const Endpoint = {
   Join: 'api/join',
   CheckCourse: 'api/community/check',
   PublishCourse: 'api/community/publish',
+  PublishChallenge: 'api/community/challenge',
   OnAppInstall: 'internal/on/app/install',
   OnMenuNewPost: 'internal/on/menu/new-post',
   OnRemoveCourse: 'internal/on/menu/remove-course',
@@ -99,6 +101,7 @@ export const EndpointMethod = {
   [Endpoint.Join]: 'POST',
   [Endpoint.CheckCourse]: 'POST',
   [Endpoint.PublishCourse]: 'POST',
+  [Endpoint.PublishChallenge]: 'POST',
   [Endpoint.OnAppInstall]: 'POST',
   [Endpoint.OnMenuNewPost]: 'POST',
   [Endpoint.OnRemoveCourse]: 'POST',

@@ -9,6 +9,7 @@ import {
 import {extname, join} from 'node:path'
 import {type Context, reddit, redis, runWithContext} from '@devvit/web/server'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
+import {authoredCourse, starterSectors} from '../shared/community.ts'
 import {dayKey} from '../shared/day.ts'
 import {simulate} from '../shared/sim.ts'
 import {dbSaveRun} from './db.ts'
@@ -24,11 +25,14 @@ reddit.submitComment = (async (opts: {text: string}) => {
 reddit.submitCustomPost = (async ({
   postData,
 }: {
-  postData: {community: string}
-}) => ({
-  id: `t3_${postData.community}`,
-  url: `/splash.html?course=${postData.community}`,
-})) as unknown as typeof reddit.submitCustomPost
+  postData: {community?: string; challenge?: string}
+}) => {
+  const id = postData.challenge ?? postData.community
+  return {
+    id: `t3_${id}`,
+    url: `/splash.html?${postData.challenge ? 'challenge' : 'course'}=${id}`,
+  }
+}) as unknown as typeof reddit.submitCustomPost
 reddit.getModerators = (({username}: {username: string}) => ({
   all: async () =>
     username === 'preview_mod'
@@ -46,6 +50,25 @@ const types: Record<string, string> = {
 }
 
 async function seed(): Promise<void> {
+  const id = 'aacae6cd-022f-43cf-8c2b-d80d8aa96a42'
+  const layout = {
+    title: 'Updraft Ridge Showcase',
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  }
+  await redis.set(
+    `community-course:${id}`,
+    JSON.stringify({id, creator: null, layout}),
+  )
+  await redis.set('community-featured', id)
+  const authored = authoredCourse(layout)
+  const replay = autopilot(authored)
+  await dbSaveRun(
+    `community:${id}`,
+    'paper_ace',
+    simulate(authored, replay).frames,
+    replay,
+  )
   const day = dayKey()
   const {course} = dailyCourse(day)
   const base = autopilot(course)
@@ -88,13 +111,14 @@ async function handleRequest(
       return
     }
     const community = referer.searchParams.get('course')
+    const challenge = referer.searchParams.get('challenge')
     const ctx = {
       appName: 'updraft',
       postId: community ? `t3_${community}` : 't3_preview',
       subredditName: 'updraft_daily_dev',
       userId: `t2_${user}`,
       username: user,
-      postData: community ? {community} : undefined,
+      postData: challenge ? {challenge} : community ? {community} : undefined,
     }
     await runWithContext(ctx as unknown as Context, () => onReq(req, rsp))
     return

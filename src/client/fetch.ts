@@ -70,3 +70,7 @@ export const checkLayout = (layout: Layout): Promise<CheckCourseRsp> =>
   callWithTimeout<CheckCourseRsp>(Endpoint.CheckCourse, 8000, layout)
 export const publishLayout = (layout: Layout): Promise<PublishCourseRsp> =>
   callWithTimeout<PublishCourseRsp>(Endpoint.PublishCourse, 12000, layout)
+export const postChallenge = (
+  chase: FeaturedChase,
+): Promise<PublishCourseRsp> =>
+  callWithTimeout<PublishCourseRsp>(Endpoint.PublishChallenge, 12000, chase)

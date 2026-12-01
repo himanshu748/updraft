@@ -12,7 +12,7 @@ import {
 } from '../shared/day.ts'
 import {simulate} from '../shared/sim.ts'
 import {flightBriefing} from './briefing.ts'
-import {fetchDay} from './fetch.ts'
+import {fetchDay, postChallenge} from './fetch.ts'
 import {type Camera, drawPlane, ghostColors} from './render.ts'
 import {parPilot, personalBest, pickRaceTarget, pilotName} from './rival.ts'
 import {installWorkshop} from './workshop.ts'
@@ -28,6 +28,9 @@ const podium = document.getElementById('podium') as HTMLElement
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 const postDay = context?.postData?.day
 const communityPost = context?.postData?.community !== undefined
+const challengePost =
+  context?.postData?.challenge !== undefined ||
+  new URLSearchParams(location.search).has('challenge')
 const initialDay = dayKey()
 const previewDay = isDayKey(postDay) ? postDay : initialDay
 
@@ -161,7 +164,7 @@ function storedRival(day: string): string | null {
 }
 
 function renderCountdown(): void {
-  if (communityPost || info?.community) return
+  if (communityPost || challengePost || info?.community) return
   countdownEl.textContent = `Next course in ${countdown()}`
 }
 
@@ -180,8 +183,10 @@ async function init(): Promise<void> {
   try {
     info = await fetchDay()
   } catch {
-    if (communityPost) {
-      title.textContent = 'Community course unavailable'
+    if (communityPost || challengePost) {
+      title.textContent = challengePost
+        ? 'Challenge unavailable'
+        : 'Community course unavailable'
       startBtn.disabled = true
       countdownEl.hidden = true
       stats.textContent = ''
@@ -197,7 +202,9 @@ async function init(): Promise<void> {
     if (designer) parts.unshift(`Designed by ${designer}`)
     title.textContent = info.community.layout.title
     blurb.textContent = flightBriefing(authoredCourse(info.community.layout))
-    countdownEl.textContent = 'Community race · separate leaderboard'
+    countdownEl.textContent = info.challengeRival
+      ? 'Pinned ghost challenge · community leaderboard'
+      : 'Community race · separate leaderboard'
     startBtn.textContent = 'Fly this course'
   }
   if (info.players)
@@ -232,6 +239,28 @@ async function init(): Promise<void> {
       const designer = courseDesigner(creator)
       name.textContent = designer ? `${title} · by ${designer}` : title
       feature.hidden = false
+      const publish =
+        document.querySelector<HTMLButtonElement>('#publish-challenge')
+      const link = document.querySelector<HTMLAnchorElement>('#challenge-link')
+      const status = document.querySelector('#challenge-status')
+      if (info.username && publish && link && status) {
+        publish.hidden = false
+        publish.addEventListener('click', async () => {
+          publish.disabled = true
+          status.textContent = 'Creating challenge…'
+          try {
+            const {url} = await postChallenge({courseId, ghostId, rival})
+            link.href = url
+            link.hidden = false
+            status.textContent =
+              'Challenge ready. Copy the link to send it to a friend.'
+          } catch (err) {
+            status.textContent =
+              err instanceof Error ? err.message : 'Challenge unavailable.'
+            publish.disabled = false
+          }
+        })
+      }
       chase.addEventListener('click', event => {
         try {
           if (!context?.postId) throw Error('No Devvit host')
@@ -253,7 +282,9 @@ async function init(): Promise<void> {
     info.me?.frames ?? null,
     stored,
   )
-  if (rival === personalBest) startBtn.textContent = 'Beat your ghost'
+  if (info.challengeRival)
+    startBtn.textContent = `Chase ${pilotName(info.challengeRival)}`
+  else if (rival === personalBest) startBtn.textContent = 'Beat your ghost'
   else if (rival !== parPilot || stored === parPilot)
     startBtn.textContent = `Chase ${pilotName(rival)}`
   else if (info.day !== info.today) startBtn.textContent = 'Fly this course'

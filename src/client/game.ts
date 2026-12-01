@@ -111,6 +111,8 @@ let courseGoal: number | null = null
 let flightGoal: number | null = null
 let info: DayRsp | undefined
 const query = new URLSearchParams(location.search)
+const challengePost =
+  context?.postData?.challenge !== undefined || query.has('challenge')
 const featured =
   document.body.hasAttribute('data-featured') || query.has('featured')
 function readFeaturedChase() {
@@ -187,10 +189,16 @@ async function init(): Promise<void> {
     canSubmit = true
   } catch (err) {
     console.warn(`offline; ${err}`)
-    if (featured || context?.postData?.community !== undefined) {
+    if (
+      featured ||
+      challengePost ||
+      context?.postData?.community !== undefined
+    ) {
       hud.hint.textContent = featured
         ? 'This featured chase has changed or is unavailable. Return to the daily post and reopen it.'
-        : 'This community course is unavailable.'
+        : challengePost
+          ? 'This challenge is unavailable.'
+          : 'This community course is unavailable.'
       hud.hint.hidden = false
       return
     }
@@ -202,7 +210,7 @@ async function init(): Promise<void> {
     const boardHeading = document.querySelector<HTMLElement>('#board-heading')
     if (boardHeading) boardHeading.textContent = 'Course leaderboard'
   }
-  requestedRival = chase?.rival ?? storedRival()
+  requestedRival = info?.challengeRival ?? chase?.rival ?? storedRival()
   try {
     courseGoal = parseGoal(localStorage.getItem(goalKey(storageCourse())) ?? '')
   } catch {}
@@ -262,12 +270,15 @@ function canRace(name: string): boolean {
 
 function renderBoard(): void {
   const rows = info?.board ?? []
-  rival = pickRaceTarget(
-    info?.ghosts ?? [],
-    info?.username ?? null,
-    info?.me?.frames ?? null,
-    requestedRival,
-  )
+  rival =
+    info?.challengeRival && requestedRival === info.challengeRival
+      ? requestedRival
+      : pickRaceTarget(
+          info?.ghosts ?? [],
+          info?.username ?? null,
+          info?.me?.frames ?? null,
+          requestedRival,
+        )
   hud.personalRival.hidden = !info?.me
   hud.personalRival.setAttribute('aria-pressed', String(rival === personalBest))
   hud.parRival.setAttribute('aria-pressed', String(rival === parPilot))
@@ -368,7 +379,7 @@ function reset(): void {
   aimFrom = undefined
   acc = 0
   const list: Ghost[] = (info?.ghosts ?? [])
-    .filter(g => g.name !== info?.username)
+    .filter(g => g.name !== info?.username || g.name === info?.challengeRival)
     .sort((a, b) => Number(b.name === rival) - Number(a.name === rival))
     .slice(0, info?.me ? 24 : 25)
   if (info?.me) {
@@ -379,7 +390,8 @@ function reset(): void {
     })
   }
   let colorIndex = 0
-  ghosts = [...list, parPilotGhost()].map(ghost => {
+  if (!list.some(ghost => ghost.name === parPilot)) list.push(parPilotGhost())
+  ghosts = list.map(ghost => {
     const mine = ghost.name === personalBest
     const chased = ghost.name === rival
     const par = ghost.name === parPilot

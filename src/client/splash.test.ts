@@ -41,6 +41,8 @@ test('an archived splash names the posted course while the leaderboard is offlin
   runInNewContext(splash.text, {
     require: () => ({context: {postData: {day}}}),
     document: {getElementById: (id: string) => elements.get(id)},
+    location: {search: ''},
+    URLSearchParams,
     window: {addEventListener() {}},
     matchMedia: () => ({matches: true}),
     requestAnimationFrame() {},

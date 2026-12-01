@@ -53,6 +53,7 @@ before(async () => {
     const username = req.headers['x-user'] as string | undefined
     const day = req.headers['x-day'] as string | undefined
     const community = req.headers['x-community'] as string | undefined
+    const challenge = req.headers['x-challenge'] as string | undefined
     await runWithContext(
       {
         appName: 'updraft',
@@ -60,7 +61,13 @@ before(async () => {
         subredditName: req.headers['x-subreddit'] ?? 'updraft_daily_dev',
         userId: username ? `t2_${username}` : undefined,
         username,
-        postData: community ? {community} : day ? {day} : undefined,
+        postData: challenge
+          ? {challenge}
+          : community
+            ? {community}
+            : day
+              ? {day}
+              : undefined,
       } as unknown as Context,
       () => onReq(req, rsp),
     )
@@ -87,6 +94,7 @@ async function call<T>(
     user?: string
     day?: string
     community?: string
+    challenge?: string
     subreddit?: string
     body?: unknown
   } = {},
@@ -95,6 +103,7 @@ async function call<T>(
   if (opts.user) headers['x-user'] = opts.user
   if (opts.day) headers['x-day'] = opts.day
   if (opts.community) headers['x-community'] = opts.community
+  if (opts.challenge) headers['x-challenge'] = opts.challenge
   if (opts.subreddit) headers['x-subreddit'] = opts.subreddit
   const rsp = await fetch(`${serverURL}/${endpoint}`, {
     method: opts.body === undefined ? 'GET' : 'POST',
@@ -105,6 +114,97 @@ async function call<T>(
 }
 
 const best = (day: string): RunInput => autopilot(dailyCourse(day).course)
+
+test('a challenge post snapshots a verified ghost and only opens in its subreddit', async () => {
+  const id = '89999999-9999-9999-9999-999999999999'
+  const layout = {
+    title: 'Challenge Ridge',
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  }
+  const course = authoredCourse(layout)
+  const input = autopilot(course)
+  const run = simulate(course, input)
+  const rival = 'challenge-pilot'
+  const submit = reddit.submitCustomPost
+  let challenge: string | undefined
+  reddit.submitCustomPost = (async (opts: Parameters<typeof submit>[0]) => {
+    assert.equal(opts.runAs, undefined)
+    assert.equal(opts.subredditName, 'updraft_daily_dev')
+    assert.doesNotMatch(JSON.stringify([opts.title, opts.textFallback]), /u\//i)
+    challenge = String(opts.postData?.challenge)
+    return {
+      url: 'https://www.reddit.com/r/updraft_daily_dev/comments/challenge/',
+    }
+  }) as unknown as typeof reddit.submitCustomPost
+  try {
+    await redis.set(
+      `community-course:${id}`,
+      JSON.stringify({id, creator: null, layout}),
+    )
+    await redis.set('community-featured', id)
+    assert.equal(run.status, 'finished')
+    await dbSaveRun(`community:${id}`, rival, run.frames, input)
+    const {json} = await call<DayRsp>(Endpoint.Day)
+    assert.equal(json.featured?.rival, rival)
+    const opts = {user: 'challenge-maker', body: json.featured}
+    assert.equal(
+      (await call(Endpoint.PublishChallenge, {...opts, subreddit: 'foreign'}))
+        .status,
+      404,
+    )
+    assert.equal(
+      (await call(Endpoint.PublishChallenge, {...opts, user: undefined}))
+        .status,
+      401,
+    )
+    assert.equal(
+      (
+        await call(Endpoint.PublishChallenge, {
+          ...opts,
+          body: {...json.featured, ghostId: 'stale'},
+        })
+      ).status,
+      404,
+    )
+    assert.equal((await call(Endpoint.PublishChallenge, opts)).status, 200)
+    assert.equal((await call(Endpoint.PublishChallenge, opts)).status, 429)
+    assert.ok(challenge)
+    await redis.del('community-featured')
+    await dbSaveRun(`community:${id}`, rival, run.frames - 1, input)
+    assert.equal(
+      (await call(Endpoint.Day, {challenge, subreddit: 'foreign'})).status,
+      404,
+    )
+    const pinned = (await call<DayRsp>(Endpoint.Day, {challenge, user: rival}))
+      .json
+    assert.equal(pinned.community?.id, id)
+    assert.equal(pinned.challengeRival, rival)
+    assert.deepEqual(pinned.ghosts[0], {name: rival, frames: run.frames, input})
+    const flight = (
+      await call<RunRsp>(Endpoint.Run, {
+        challenge,
+        user: 'challenge-friend',
+        body: {day: today, input},
+      })
+    ).json
+    assert.equal(flight.saved, true)
+    assert.equal(await dbBest(today, 'challenge-friend'), undefined)
+    assert.equal(
+      await dbBest(`community:${id}`, 'challenge-friend'),
+      run.frames,
+    )
+    await redis.del(`community-course:${id}`)
+    assert.equal((await call(Endpoint.Day, {challenge})).status, 404)
+  } finally {
+    reddit.submitCustomPost = submit
+    await redis.del(
+      `community-course:${id}`,
+      `community-challenge:${challenge}`,
+      'community-featured',
+    )
+  }
+})
 
 test('the CLI setting features an existing same-subreddit course and falls back to the moderator selection', async () => {
   const getSetting = settings.get
