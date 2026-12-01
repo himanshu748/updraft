@@ -27,6 +27,52 @@
       <button id="start-btn" type="button" class="primary big-btn">
         Throw
       </button>
+      <button id="workshop" type="button">Course workshop</button>
+      <dialog id="workshop-dialog" aria-labelledby="workshop-title">
+        <div class="workshop-head">
+          <div>
+            <h2 id="workshop-title">Course workshop</h2>
+            <p>
+              Design eight sectors, prove the course is flyable, and share it as
+              a race post.
+            </p>
+          </div>
+          <form method="dialog">
+            <button type="submit" aria-label="Close workshop">Close</button>
+          </form>
+        </div>
+        <form id="workshop-form">
+          <div class="workshop-head">
+            <label
+              >Course title
+              <input
+                name="title"
+                required
+                minlength="3"
+                maxlength="48"
+                value="Paper Ridge"
+              ></label
+            >
+            <label>Sky <select name="theme"></select></label>
+          </div>
+          <ol id="workshop-sectors"></ol>
+          <div class="workshop-head">
+            <button id="workshop-check" type="button">Test course</button>
+            <button
+              id="workshop-publish"
+              type="submit"
+              class="primary"
+              disabled
+            >
+              Publish on Reddit
+            </button>
+          </div>
+          <p id="workshop-status" role="status">
+            Sign in to publish. One course per hour.
+          </p>
+          <a id="workshop-post" href="./" hidden>Open the race post</a>
+        </form>
+      </dialog>
     </main>
     <script src="splash.js" type="module"></script>
   </body>

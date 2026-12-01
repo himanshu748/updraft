@@ -20,6 +20,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/new-post"
+      },
+      {
+        "label": "Remove Updraft community course",
+        "description": "Remove this community course and stop new times.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/remove-course"
       }
     ]
   },

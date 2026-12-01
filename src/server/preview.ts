@@ -17,6 +17,14 @@ reddit.submitComment = (async (opts: {text: string}) => {
   console.log(`comment #${++comments}: ${opts.text}`)
   return {permalink: `/r/updraft_dev/comments/preview/updraft/c${comments}/`}
 }) as unknown as typeof reddit.submitComment
+reddit.submitCustomPost = (async ({
+  postData,
+}: {
+  postData: {community: string}
+}) => ({
+  id: `t3_${postData.community}`,
+  url: `/splash.html?course=${postData.community}`,
+})) as unknown as typeof reddit.submitCustomPost
 const port = Number(process.env.PORT ?? 5180)
 const publicDir = join(import.meta.dirname, '../../public')
 const types: Record<string, string> = {
@@ -56,12 +64,16 @@ const server = createServer(async (req, rsp) => {
   const url = new URL(req.url ?? '/', 'http://localhost')
   if (url.pathname.startsWith('/api/')) {
     const user = req.headers.cookie?.match(/user=(\w+)/)?.[1] ?? 'himanshu748'
+    const community = new URL(req.headers.referer ?? '/', url).searchParams.get(
+      'course',
+    )
     const ctx = {
       appName: 'updraft',
       postId: 't3_preview',
       subredditName: 'updraft_dev',
-      userId: 't2_preview',
+      userId: `t2_${user}`,
       username: user,
+      postData: community ? {community} : undefined,
     }
     await runWithContext(ctx as unknown as Context, () => onReq(req, rsp))
     return
