@@ -32,11 +32,21 @@ test('the cue depends on the actual launch and hold history on the same course',
   assert.match(recoveryCue(crash(gliding), gliding) ?? '', /hold|holding/)
 })
 
-test('does not prescribe a climb or glide when neither tested change clears the crash', () => {
+test('Lucky Ridge can recover from the standard throw after the old replay cutoff', () => {
   const input = {...coachedThrow, toggles: []}
-  assert.equal(
-    recoveryCue(crash(input), input),
-    'Try a different throw angle on your next flight.',
-  )
+  const failed = crash(input)
+  const retry = new Flight(course, input.lx, input.ly)
+  let crossedAt = 0
+  while (retry.status === 'flying') {
+    retry.step(retry.frame >= failed.frame - 150)
+    if (!crossedAt && retry.x > failed.x) crossedAt = retry.frame
+  }
+  assert.ok(crossedAt > failed.frame + 90)
+  assert.equal(retry.status, 'finished')
+  assert.match(recoveryCue(failed, input) ?? '', /holding to climb/)
+})
+
+test('does not show crash guidance while a flight is still in progress', () => {
+  const input = {...coachedThrow, toggles: []}
   assert.equal(recoveryCue(new Flight(course, input.lx, input.ly), input), null)
 })
