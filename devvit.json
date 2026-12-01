@@ -32,7 +32,7 @@
       "publishShowcaseCourse": {
         "type": "string",
         "label": "Publish the Updraft showcase course",
-        "helpText": "Enter publish to create the showcase course once in r/updraft_daily_dev.",
+        "helpText": "Enter publish to create the showcase once, or reset to clear a receipt for an unsubmitted showcase.",
         "defaultValue": ""
       }
     }

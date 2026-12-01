@@ -310,6 +310,74 @@ test('designer credit is limited to the Updraft showcase and project owner', () 
   assert.equal(courseDesigner('Sad-Magazine9819'), undefined)
 })
 
+test('showcase publication retries course storage failures and resets only a no-submit receipt', async () => {
+  const getSetting = settings.get
+  const set = redis.set
+  const submit = reddit.submitCustomPost
+  const receipt = 'community-showcase-post'
+  const postId = 't3_retried'
+  let mode = 'publish'
+  let savedKey = ''
+  let published = 0
+  let failStorage = true
+  settings.get = (async (key: string) =>
+    key === 'publishShowcaseCourse' ? mode : undefined) as typeof settings.get
+  redis.set = async (key, value, options) => {
+    if (key.startsWith('community-course:')) {
+      savedKey = key
+      if (failStorage) throw Error('Course Redis write failed')
+    }
+    return set.call(redis, key, value, options)
+  }
+  reddit.submitCustomPost = (async () => {
+    published++
+    return {id: postId}
+  }) as unknown as typeof reddit.submitCustomPost
+  const runCuration = () => call(Endpoint.OnCourseCuration, {body: {}})
+  try {
+    assert.equal((await runCuration()).status, 500)
+    assert.equal(published, 0)
+    assert.equal(await redis.get(receipt), undefined)
+    failStorage = false
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(published, 1)
+    assert.equal(await redis.get(receipt), postId)
+    mode = 'reset'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(await redis.get(receipt), postId)
+    await redis.del(`community-post:${postId}`)
+    mode = 'publish'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(
+      await redis.get(`community-post:${postId}`),
+      savedKey.split(':')[1],
+    )
+    assert.equal(published, 1)
+
+    await redis.set(receipt, 'pending')
+    mode = 'reset'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(await redis.get(receipt), 'pending')
+    await redis.del(savedKey, `community-post:${postId}`)
+    const resets = await Promise.all([runCuration(), runCuration()])
+    assert.deepEqual(
+      resets.map(result => result.status),
+      [200, 200],
+    )
+    assert.equal(await redis.get(receipt), undefined)
+    assert.equal(published, 1)
+    mode = 'publish'
+    assert.equal((await runCuration()).status, 200)
+    assert.equal(published, 2)
+    assert.equal(await redis.get(receipt), postId)
+  } finally {
+    settings.get = getSetting
+    redis.set = set
+    reddit.submitCustomPost = submit
+    await redis.del(savedKey, receipt, `community-post:${postId}`)
+  }
+})
+
 test('a verified community design publishes one race, saves isolated times, and can be removed by a post moderator', async () => {
   const layout: Layout = {
     title: 'Paper Ridge',

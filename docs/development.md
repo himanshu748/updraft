@@ -50,9 +50,12 @@ in the logs, then set `featuredCoursePostId` to the new post ID.
 
 The showcase is posted by the app account, credited in-game to **Updraft**,
 and tested by the deterministic test pilot before publication. That test
-does not write a score. The job will not automatically repost if a publish
-attempt may already have created a Reddit post; check the logs and subreddit
-if publishing fails.
+does not write a score. If saving the course fails, the scheduler automatically
+tries again. To clear a pending receipt left by the older write order, set
+`publishShowcaseCourse` to `reset` and wait for `Reset the unsubmitted Updraft
+showcase` in the logs, then set it back to `publish`. Reset only clears a
+pending receipt when there is no saved course record; it never clears a known
+post ID or retries an ambiguous Reddit submission.
 
 ## Local playtest results
 

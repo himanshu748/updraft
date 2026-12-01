@@ -217,14 +217,14 @@ async function publishCommunity(body: unknown): Promise<PublishCourseRsp> {
   if (reservation !== 'OK')
     throw new HttpError(429, 'You can publish one course per hour.')
   const record: CommunityCourse = {id: randomUUID(), creator: username, layout}
+  await redis.set(courseKey(record.id), JSON.stringify(record))
   const post = await submitCourse(record)
   await redis.set(`community-post:${post.id}`, record.id)
   return {url: post.url}
 }
 
-async function submitCourse(record: CommunityCourse) {
+function submitCourse(record: CommunityCourse) {
   const {id, layout} = record
-  await redis.set(courseKey(id), JSON.stringify(record))
   return reddit.submitCustomPost({
     title: `Updraft Workshop · ${layout.title}`,
     postData: {community: id},
@@ -262,14 +262,41 @@ async function publishShowcase() {
     theme: 0,
     sectors: starterSectors.map(feature => ({feature, level: 1})),
   })
+  const record: CommunityCourse = {id: showcaseId, creator: null, layout}
+  await redis.set(courseKey(showcaseId), JSON.stringify(record), {nx: true})
   const claimed = await redis.set(showcaseReceipt, 'pending', {nx: true})
   if (claimed !== 'OK') return
-  const post = await submitCourse({id: showcaseId, creator: null, layout})
+  const post = await submitCourse(record)
   console.log(
     `Published Updraft showcase ${post.id}; test pilot finished in ${proof.bot.frames} frames`,
   )
   await redis.set(showcaseReceipt, post.id)
   await redis.set(`community-post:${post.id}`, showcaseId)
+}
+
+async function resetShowcase() {
+  const key = courseKey(showcaseId)
+  const tx = await redis.watch(showcaseReceipt, key)
+  let queued = false
+  let ended = false
+  try {
+    if (
+      (await redis.get(showcaseReceipt)) !== 'pending' ||
+      (await redis.get(key))
+    )
+      return
+    await tx.multi()
+    queued = true
+    await tx.del(showcaseReceipt)
+    const result = await tx.exec()
+    ended = true
+    if (result?.length) console.log('Reset the unsubmitted Updraft showcase')
+  } finally {
+    if (!ended) {
+      if (queued) await tx.discard().catch(() => undefined)
+      else await tx.unwatch().catch(() => undefined)
+    }
+  }
 }
 
 async function curateCourses() {
@@ -284,8 +311,9 @@ async function curateCourses() {
         })
     }
   }
-  if ((await settings.get('publishShowcaseCourse')) === 'publish')
-    await publishShowcase()
+  const mode = await settings.get('publishShowcaseCourse')
+  if (mode === 'publish') await publishShowcase()
+  if (mode === 'reset') await resetShowcase()
 }
 
 async function postCommunity(): Promise<CommunityCourse | undefined> {
