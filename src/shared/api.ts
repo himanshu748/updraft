@@ -16,6 +16,7 @@ export type Ghost = {name: string; frames: number; input: RunInput}
 /** Everything a post needs to render: its day, the board and ghosts to race. */
 export type DayRsp = {
   community?: CommunityCourse
+  featured?: {title: string; creator: string; rival: string}
   day: DayKey
   today: DayKey
   username: string | null
@@ -44,7 +45,7 @@ export type DayRsp = {
   joined: boolean
 }
 
-export type RunReq = {day: DayKey; input: RunInput}
+export type RunReq = {day: DayKey; input: RunInput; featuredCourse?: string}
 export type RunRsp = {
   status: FlightStatus
   frames: number
@@ -81,6 +82,7 @@ export const Endpoint = {
   OnAppInstall: 'internal/on/app/install',
   OnMenuNewPost: 'internal/on/menu/new-post',
   OnRemoveCourse: 'internal/on/menu/remove-course',
+  OnFeatureCourse: 'internal/on/menu/feature-course',
   OnDailyPost: 'internal/scheduler/daily-post',
 } as const
 
@@ -94,6 +96,7 @@ export const EndpointMethod = {
   [Endpoint.OnAppInstall]: 'POST',
   [Endpoint.OnMenuNewPost]: 'POST',
   [Endpoint.OnRemoveCourse]: 'POST',
+  [Endpoint.OnFeatureCourse]: 'POST',
   [Endpoint.OnDailyPost]: 'POST',
 } as const satisfies {[endpoint: string]: 'GET' | 'POST'}
 

@@ -105,6 +105,8 @@ let canSubmit = isDayKey(postDate)
 let courseGoal: number | null = null
 let flightGoal: number | null = null
 let info: DayRsp | undefined
+const featured = new URLSearchParams(location.search).has('featured')
+let featuredCourse: string | undefined
 let communityFlight: ReturnType<typeof proveCourse>
 const currentCourse = () => communityFlight ?? dailyCourse(day)
 const storageCourse = () => info?.community?.id ?? day
@@ -146,12 +148,13 @@ let camY = 0
 
 async function init(): Promise<void> {
   try {
-    info = await fetchDay()
+    info = await fetchDay(featured)
     day = info.day
+    featuredCourse = featured ? info.community?.id : undefined
     canSubmit = true
   } catch (err) {
     console.warn(`offline; ${err}`)
-    if (context?.postData?.community !== undefined) {
+    if (featured || context?.postData?.community !== undefined) {
       hud.hint.textContent = 'This community course is unavailable.'
       hud.hint.hidden = false
       return
@@ -164,7 +167,10 @@ async function init(): Promise<void> {
     const boardHeading = document.querySelector<HTMLElement>('#board-heading')
     if (boardHeading) boardHeading.textContent = 'Course leaderboard'
   }
-  requestedRival = storedRival()
+  requestedRival = featured
+    ? (info?.ghosts.find(ghost => ghost.name !== info?.username)?.name ??
+      parPilot)
+    : storedRival()
   try {
     courseGoal = parseGoal(localStorage.getItem(goalKey(storageCourse())) ?? '')
   } catch {}
@@ -460,7 +466,7 @@ async function finish(): Promise<void> {
   if (!canSubmit) return
   let rsp: RunRsp | undefined
   try {
-    rsp = await postRun({day, input})
+    rsp = await postRun({day, input, featuredCourse})
   } catch (err) {
     console.warn(`run not saved; ${err}`)
   }
@@ -471,7 +477,8 @@ async function finish(): Promise<void> {
   }
   const request = ++nextDayRequest
   try {
-    const next = await fetchDay()
+    const next = await fetchDay(featured)
+    if (featured && next.community?.id !== featuredCourse) return
     // A later refresh or a confirmed comment can already have updated this view.
     if (request < appliedDayRequest) return
     appliedDayRequest = request

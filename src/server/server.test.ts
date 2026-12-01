@@ -50,7 +50,7 @@ before(async () => {
       {
         appName: 'updraft',
         postId: 't3_123',
-        subredditName: 'updraft_dev',
+        subredditName: 'updraft_daily_dev',
         userId: username ? `t2_${username}` : undefined,
         username,
         postData: community ? {community} : day ? {day} : undefined,
@@ -157,6 +157,41 @@ test('a verified community design publishes one race, saves isolated times, and 
     assert.equal(json.week, null)
     assert.equal(await dbBest(today, creator), undefined)
     assert.equal(
+      (await call(Endpoint.OnFeatureCourse, {user: creator, body: {}})).status,
+      403,
+    )
+    assert.equal((await call<DayRsp>(Endpoint.Day)).json.featured, undefined)
+    assert.equal(
+      (await call(Endpoint.OnFeatureCourse, {user: 'mod', body: {}})).status,
+      200,
+    )
+    const daily = await call<DayRsp>(Endpoint.Day)
+    assert.deepEqual(daily.json.featured, {
+      title: layout.title,
+      creator,
+      rival: creator,
+    })
+    assert.equal(daily.json.community, undefined)
+    const chase = await call<DayRsp>(`${Endpoint.Day}?featured=1`)
+    assert.equal(chase.json.community?.id, community)
+    assert.equal(chase.json.ghosts[0]?.name, creator)
+    const input = autopilot(authoredCourse(layout))
+    const chaseRun = await call<RunRsp>(Endpoint.Run, {
+      user: 'chaser',
+      body: {day: today, input, featuredCourse: community},
+    })
+    assert.equal(chaseRun.json.saved, true)
+    assert.equal(await dbBest(today, 'chaser'), undefined)
+    assert.equal(
+      (
+        await call(Endpoint.Run, {
+          user: 'chaser',
+          body: {day: today, input, featuredCourse: 'stale'},
+        })
+      ).status,
+      409,
+    )
+    assert.equal(
       (await call(Endpoint.OnRemoveCourse, {user: creator, body: {}})).status,
       403,
     )
@@ -167,6 +202,8 @@ test('a verified community design publishes one race, saves isolated times, and 
     )
     assert.equal(removed, true)
     assert.equal((await call(Endpoint.Day, {community})).status, 404)
+    assert.equal((await call<DayRsp>(Endpoint.Day)).json.featured, undefined)
+    assert.equal((await call(`${Endpoint.Day}?featured=1`)).status, 404)
   } finally {
     reddit.submitCustomPost = submit
     reddit.getPostById = getPost

@@ -223,6 +223,24 @@ async function init(): Promise<void> {
     ? `Yesterday: ${info.yesterday.map((r, i) => `${medals[i]}\u00a0u/${r.name}\u00a0${formatTime(r.frames)}`).join(' · ')}`
     : ''
   podium.hidden = !info.yesterday.length
+  if (info.featured) {
+    const feature = document.getElementById('featured-course')
+    const chase = document.getElementById('featured-chase')
+    const name = document.getElementById('featured-name')
+    if (feature && chase && name) {
+      const {title, creator, rival} = info.featured
+      chase.textContent = `Chase ${pilotName(rival)}`
+      name.textContent = `${title} · by u/${creator}`
+      feature.hidden = false
+      chase.addEventListener('click', event => {
+        try {
+          requestExpandedMode(event, 'featured')
+        } catch {
+          location.href = 'game.html?featured=1'
+        }
+      })
+    }
+  }
   const stored = storedRival(info.community?.id ?? info.day)
   const rival = pickRaceTarget(
     info.ghosts,

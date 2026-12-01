@@ -8,6 +8,9 @@
       },
       "game": {
         "entry": "game.html"
+      },
+      "featured": {
+        "entry": "game.html?featured=1"
       }
     }
   },
@@ -20,6 +23,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/new-post"
+      },
+      {
+        "label": "Feature Updraft community course",
+        "description": "Show this course on the daily post.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/feature-course"
       },
       {
         "label": "Remove Updraft community course",

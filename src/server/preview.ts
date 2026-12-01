@@ -29,6 +29,12 @@ reddit.submitCustomPost = (async ({
   id: `t3_${postData.community}`,
   url: `/splash.html?course=${postData.community}`,
 })) as unknown as typeof reddit.submitCustomPost
+reddit.getModerators = (({username}: {username: string}) => ({
+  all: async () =>
+    username === 'preview_mod'
+      ? [{username, moderatorInfo: {modPermissions: ['posts']}}]
+      : [],
+})) as unknown as typeof reddit.getModerators
 const port = Number(process.env.PORT ?? 5180)
 const publicDir = join(import.meta.dirname, '../../public')
 const types: Record<string, string> = {
@@ -69,7 +75,10 @@ async function handleRequest(
   rsp: ServerResponse,
 ): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost')
-  if (url.pathname.startsWith('/api/')) {
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/internal/on/menu/feature-course'
+  ) {
     const user = req.headers.cookie?.match(/user=(\w+)/)?.[1] ?? 'himanshu748'
     let referer: URL
     try {
@@ -81,8 +90,8 @@ async function handleRequest(
     const community = referer.searchParams.get('course')
     const ctx = {
       appName: 'updraft',
-      postId: 't3_preview',
-      subredditName: 'updraft_dev',
+      postId: community ? `t3_${community}` : 't3_preview',
+      subredditName: 'updraft_daily_dev',
       userId: `t2_${user}`,
       username: user,
       postData: community ? {community} : undefined,
