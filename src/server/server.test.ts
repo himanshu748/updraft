@@ -119,6 +119,8 @@ test('the CLI setting features an existing same-subreddit course and falls back 
   let value = 't3_paper'
   let subredditName = 'updraft_daily_dev'
   let removed = false
+  let spam = false
+  let removedByCategory: string | undefined
   let postLookups = 0
   settings.get = (async (key: string) => {
     assert.equal(key, 'featuredCoursePostId')
@@ -127,7 +129,7 @@ test('the CLI setting features an existing same-subreddit course and falls back 
   reddit.getPostById = (async (id: string) => {
     assert.equal(id, 't3_paper')
     postLookups++
-    return {subredditName, removed}
+    return {subredditName, removed, spam, removedByCategory}
   }) as unknown as typeof reddit.getPostById
   try {
     for (const id of [modCourse, cliCourse])
@@ -163,9 +165,15 @@ test('the CLI setting features an existing same-subreddit course and falls back 
     subredditName = 'updraft_daily_dev'
     removed = true
     await assertModFallback()
+    removed = false
+    removedByCategory = 'automod_filtered'
+    await assertModFallback()
+    removedByCategory = undefined
+    spam = true
+    await assertModFallback()
     await redis.del(`community-course:${cliCourse}`)
     await assertModFallback()
-    assert.equal(postLookups, 4)
+    assert.equal(postLookups, 6)
   } finally {
     settings.get = getSetting
     reddit.getPostById = getPost

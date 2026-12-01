@@ -281,7 +281,12 @@ async function configuredFeaturedCourse(): Promise<
   )
   if (!course) return
   const post = await reddit.getPostById(postId)
-  if (post.subredditName.toLowerCase() === featuredSubreddit && !post.removed)
+  if (
+    post.subredditName.toLowerCase() === featuredSubreddit &&
+    !post.removed &&
+    !post.spam &&
+    !post.removedByCategory
+  )
     return course
 }
 
