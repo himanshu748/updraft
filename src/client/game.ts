@@ -77,6 +77,8 @@ const hud = {
   mute: $<HTMLButtonElement>('mute'),
   board: $('board'),
   weekBoard: $('week-board'),
+  weekLog: $('week-log'),
+  weekLogNote: $('week-log-note'),
   boardHint: $('board-hint'),
   rival: $('rival'),
   personalRival: $<HTMLButtonElement>('personal-rival'),
@@ -260,6 +262,31 @@ function renderWeek(): void {
       : 'Weekly standings unavailable.'
     hud.weekBoard.append(empty)
   }
+  const log = info?.weekLog
+  const today = info?.today ?? day
+  hud.weekLog.replaceChildren(
+    ...(log ?? []).map(({day: date, best}) => {
+      const li = document.createElement('li')
+      const time = document.createElement('time')
+      time.dateTime = date
+      time.textContent = prettyDay(date)
+      const result = document.createElement('span')
+      result.textContent =
+        best !== null
+          ? formatTime(best)
+          : date > today
+            ? 'Upcoming'
+            : 'No finish'
+      if (date === day) li.setAttribute('aria-current', 'date')
+      li.append(time, result)
+      return li
+    }),
+  )
+  hud.weekLogNote.textContent = log
+    ? `${log.filter(row => row.best !== null).length} of 7 courses finished (UTC)`
+    : info && !info.username
+      ? 'Sign in to see your saved weekly flights.'
+      : 'Weekly flight log unavailable.'
 }
 
 function reset(): void {

@@ -168,6 +168,20 @@ async function routeDay(): Promise<DayRsp> {
     return []
   })
   const monday = mondayOf(day)
+  const weekLog = user
+    ? await Promise.all(
+        Array.from({length: 7}, async (_, index) => {
+          const date = addDays(monday, index)
+          return {
+            day: date,
+            best: date <= today ? ((await dbBest(date, user)) ?? null) : null,
+          }
+        }),
+      ).catch(() => {
+        console.warn('weekly flight log unavailable')
+        return null
+      })
+    : null
   const week = await Promise.all([
     dbWeekBoard(monday, 5),
     user ? dbWeekRank(monday, user) : Promise.resolve(undefined),
@@ -222,6 +236,7 @@ async function routeDay(): Promise<DayRsp> {
     myComment,
     streak: user ? await dbStreak(user, today).catch(unavailableStreak) : 0,
     week,
+    weekLog,
     joined: user
       ? await dbJoined(user).catch((err: unknown) => {
           console.warn(`join state unavailable; ${err}`)

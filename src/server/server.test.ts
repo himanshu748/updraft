@@ -819,6 +819,49 @@ test('DayRsp weekly shape includes a player outside the top five', async () => {
   assert.deepEqual(rsp.json.week?.me, {rank: 6, points: 1})
 })
 
+test("the weekly flight log shows only this pilot's bests for the post's week", async () => {
+  const monday = '2026-10-26'
+  const friday = addDays(monday, 4)
+  const user = 'weekly-log-pilot'
+  await dbSaveRun(monday, user, 900, best(monday))
+  await dbSaveRun(monday, user, 950, best(monday))
+  await dbSaveRun(friday, user, 800, best(friday))
+  await dbSaveRun(addDays(monday, 1), 'another-pilot', 700, best(monday))
+  await dbSaveRun(addDays(monday, 7), user, 750, best(monday))
+  const {json} = await call<DayRsp>(Endpoint.Day, {user, day: friday})
+  assert.deepEqual(
+    json.weekLog,
+    [900, null, null, null, 800, null, null].map((best, i) => ({
+      day: addDays(monday, i),
+      best,
+    })),
+  )
+  assert.equal(
+    (await call<DayRsp>(Endpoint.Day, {day: friday})).json.weekLog,
+    null,
+  )
+})
+
+test('a weekly flight log read failure is not reported as no finishes', async () => {
+  const day = '2026-10-28'
+  const zScore = redis.zScore
+  redis.zScore = async (key, member) => {
+    if (key === 'board:2026-10-26') throw Error('daily board unavailable')
+    return zScore(key, member)
+  }
+  try {
+    const {status, json} = await call<DayRsp>(Endpoint.Day, {
+      user: 'weekly-log-unavailable',
+      day,
+    })
+    assert.equal(status, 200)
+    assert.equal(json.weekLog, null)
+    assert.notEqual(json.week, null)
+  } finally {
+    redis.zScore = zScore
+  }
+})
+
 test('join requires a signed-in user and records success idempotently', async () => {
   const subscribe = reddit.subscribeToCurrentSubreddit.bind(reddit)
   let calls = 0
