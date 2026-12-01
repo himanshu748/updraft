@@ -12,6 +12,10 @@ Every day at 00:01 UTC, a scheduled job posts a new wind course to the subreddit
 
 Today's fastest pilots and your own best run fly alongside you as ghosts. Older posts retain their course and leaderboard. Daily results show your rank, streak, and how much of the field you beat. Medals build weekly standings from Monday through Sunday, with total time breaking ties. You can fly as a guest or sign in to save your time and ghost and share a result in the comments.
 
+## Build a community course
+
+Build an eight-sector course in the **Course workshop** on the [submitted daily post](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/). The server tests whether it can be finished before you publish. [Paper Ridge Rally](https://www.reddit.com/r/updraft_daily_dev/comments/1ya491h/updraft_workshop_paper_ridge_rally/) is a live example in the same subreddit, r/updraft_daily_dev. Each community course has its own leaderboard and ghosts; those flights do not count toward daily or weekly standings.
+
 ## How we built it
 
 Updraft uses Devvit Web, a TypeScript Canvas client, and Devvit Redis. The client sends the throw vector and the frames where the player pressed or released. The server replays those inputs through the same simulation (`src/shared/sim.ts`) and records the time it computes. The same inputs drive the ghost. A scheduled job posts the daily course, and moderators can post it on demand.
