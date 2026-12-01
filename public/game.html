@@ -16,6 +16,7 @@
       <div>
         <div id="time" class="time">0.00s</div>
         <div id="course-name" class="sub"></div>
+        <div id="flight-goal" class="sub" hidden></div>
       </div>
       <div class="right">
         <div id="par" class="sub"></div>
@@ -61,6 +62,26 @@
           Race the par pilot
         </button>
       </fieldset>
+      <form id="goal-form">
+        <fieldset class="race-targets goal-controls">
+          <legend>Personal time goal for this course</legend>
+          <label for="goal-seconds">Seconds</label>
+          <input
+            id="goal-seconds"
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            max="90"
+            step="0.01"
+            required
+          >
+          <button type="submit">Set goal</button>
+          <button id="goal-clear" type="button">Clear</button>
+        </fieldset>
+        <p id="goal-note" class="dim" role="status">
+          Stored on this device. Does not affect scores.
+        </p>
+      </form>
       <h3>Today's fastest</h3>
       <p id="board-hint" class="board-hint" hidden>
         Tap a pilot to race their ghost

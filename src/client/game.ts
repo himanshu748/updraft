@@ -23,6 +23,7 @@ import {
 } from '../shared/sim.ts'
 import {CrashMarker} from './crash-marker.ts'
 import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
+import {goalDelta, goalKey, maxGoalSeconds, parseGoal} from './flight-goal.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
 import {bindFlightPointer} from './pointer.ts'
@@ -84,6 +85,11 @@ const hud = {
   personalRival: $<HTMLButtonElement>('personal-rival'),
   parRival: $<HTMLButtonElement>('par-rival'),
   next: $('next'),
+  goal: $('flight-goal'),
+  goalForm: $<HTMLFormElement>('goal-form'),
+  goalSeconds: $<HTMLInputElement>('goal-seconds'),
+  goalClear: $<HTMLButtonElement>('goal-clear'),
+  goalNote: $('goal-note'),
 }
 
 const sfx = new Sfx()
@@ -95,6 +101,8 @@ let frameDt = 1 / 60
 const postDate = context?.postData?.day
 let day: DayKey = isDayKey(postDate) ? postDate : dayKey()
 let canSubmit = isDayKey(postDate)
+let courseGoal: number | null = null
+let flightGoal: number | null = null
 let info: DayRsp | undefined
 let joinFailed = false
 let nextDayRequest = 0
@@ -141,6 +149,11 @@ async function init(): Promise<void> {
     console.warn(`offline; ${err}`)
   }
   requestedRival = storedRival()
+  try {
+    courseGoal = parseGoal(localStorage.getItem(goalKey(day)) ?? '')
+  } catch {}
+  hud.goalSeconds.max = String(maxGoalSeconds)
+  renderGoal()
   const {course} = dailyCourse(day)
   scene = new Scene(course)
   hud.name.textContent = `${prettyDay(day)} · ${course.name}`
@@ -358,6 +371,7 @@ function reset(): void {
 function launch(): void {
   const {course} = dailyCourse(day)
   flight = new Flight(course, aim.lx, aim.ly)
+  flightGoal = courseGoal
   mode = 'flying'
   hud.throw.hidden = true
   hud.hint.classList.remove('aiming')
@@ -492,6 +506,13 @@ function showCard(
   const lines: string[] = []
   if (ok) {
     lines.push(`<div class="big">${icon} ${formatTime(flight.frame)}</div>`)
+    if (flightGoal !== null) {
+      const delta = goalDelta(flight.frame, flightGoal)
+      const target = flightGoal.toFixed(2)
+      lines.push(
+        `<div>${delta <= 0 ? 'Goal met' : 'Goal missed'} · ${target}s target${delta === 0 ? '' : ` · ${Math.abs(delta).toFixed(2)}s ${delta < 0 ? 'under' : 'over'}`}</div>`,
+      )
+    }
     if (verified && rsp.improved)
       lines.push('<div class="pill new">New personal best</div>')
     if (racedGhost) {
@@ -788,7 +809,7 @@ bindFlightPointer(canvas, {press, move, release})
 hud.throw.addEventListener('click', quickThrow)
 canvas.addEventListener('contextmenu', ev => ev.preventDefault())
 window.addEventListener('keydown', ev => {
-  if (ev.repeat) return
+  if (ev.repeat || ev.target instanceof HTMLInputElement) return
   const onButton = ev.target instanceof HTMLButtonElement
   if ((ev.code === 'Space' && !onButton) || ev.code === 'ArrowUp') {
     ev.preventDefault()
@@ -819,6 +840,16 @@ hud.again.addEventListener('keyup', ev => {
   staleSpace = false
 })
 hud.again.addEventListener('click', reset)
+hud.goalForm.addEventListener('submit', ev => {
+  ev.preventDefault()
+  const value = parseGoal(hud.goalSeconds.value)
+  if (value === null) {
+    hud.goalNote.textContent = `Enter a time from 0.01 to ${maxGoalSeconds} seconds.`
+    return
+  }
+  setGoal(value)
+})
+hud.goalClear.addEventListener('click', () => setGoal(null))
 hud.personalRival.addEventListener('click', () => chooseRival(personalBest))
 hud.parRival.addEventListener('click', () => chooseRival(parPilot))
 hud.login.addEventListener('click', () => {
@@ -918,6 +949,32 @@ function throwHint(): string {
   return touch
     ? 'Drag left on the sky to aim your own throw'
     : 'Press Space to throw, or drag left on the sky to aim'
+}
+
+function renderGoal(): void {
+  hud.goalSeconds.value = courseGoal?.toFixed(2) ?? ''
+  hud.goalClear.disabled = courseGoal === null
+  hud.goal.hidden = courseGoal === null
+  hud.goal.textContent =
+    courseGoal === null ? '' : `Goal ${courseGoal.toFixed(2)}s`
+}
+
+function setGoal(value: number | null): void {
+  courseGoal = value
+  let stored = false
+  try {
+    const key = goalKey(day)
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, String(value))
+    stored = true
+  } catch {}
+  renderGoal()
+  hud.goalNote.textContent =
+    value === null
+      ? 'Goal cleared.'
+      : stored
+        ? 'Goal set for your next flight on this course.'
+        : 'Goal set for this session only.'
 }
 
 function renderNext(): void {
