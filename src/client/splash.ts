@@ -1,5 +1,9 @@
 import {context, requestExpandedMode} from '@devvit/web/client'
-import {type DayRsp, featuredChaseKey} from '../shared/api.ts'
+import {
+  type CommunityRecap,
+  type DayRsp,
+  featuredChaseKey,
+} from '../shared/api.ts'
 import {dailyCourse} from '../shared/bot.ts'
 import {authoredCourse, courseDesigner} from '../shared/community.ts'
 import {groundAt} from '../shared/course.ts'
@@ -175,6 +179,41 @@ function renderCourse(day: string): string[] {
   return [course.theme.name, `🥇 par ${formatTime(par.gold)}`]
 }
 
+function renderCommunityRecap(recap: CommunityRecap): void {
+  const card = document.getElementById('community-recap')
+  const dates = document.getElementById('community-recap-dates')
+  const courses = document.getElementById('community-recap-courses')
+  const challenges = document.getElementById('community-recap-challenges')
+  if (!card || !dates || !courses || !challenges) return
+  dates.textContent = `${prettyDay(recap.start)} – ${prettyDay(recap.end)} UTC`
+  for (const course of recap.courses) {
+    const item = document.createElement('li')
+    item.textContent = `${course.title} · ${course.finishes} verified ${course.finishes === 1 ? 'finish' : 'finishes'}`
+    courses.append(item)
+  }
+  if (!recap.courses.length) {
+    const item = document.createElement('li')
+    item.textContent = 'No recorded finishes this week.'
+    courses.append(item)
+  }
+  for (const challenge of recap.challenges) {
+    const item = document.createElement('li')
+    const link = document.createElement('a')
+    link.href = challenge.url
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.textContent = `Chase ${challenge.title}`
+    item.append(link)
+    challenges.append(item)
+  }
+  if (!recap.challenges.length) {
+    const item = document.createElement('li')
+    item.textContent = 'No recorded challenge posts this week.'
+    challenges.append(item)
+  }
+  card.hidden = false
+}
+
 async function init(): Promise<void> {
   stats.textContent = renderCourse(previewDay).join(' · ')
   if (previewDay !== initialDay) startBtn.textContent = 'Fly this course'
@@ -229,6 +268,7 @@ async function init(): Promise<void> {
     ? `Yesterday: ${info.yesterday.map((r, i) => `${medals[i]}\u00a0u/${r.name}\u00a0${formatTime(r.frames)}`).join(' · ')}`
     : ''
   podium.hidden = !info.yesterday.length
+  if (info.communityRecap) renderCommunityRecap(info.communityRecap)
   if (info.featured) {
     const feature = document.getElementById('featured-course')
     const chase = document.getElementById('featured-chase')

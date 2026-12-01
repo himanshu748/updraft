@@ -57,6 +57,12 @@ export function installMemoryRedis(redis: Redis): () => void {
       revisions.set(k, (revisions.get(k) ?? 0) + 1)
       return ms.length
     },
+    zIncrBy: async (k, member, increment) => {
+      const score = (zset(k).get(member) ?? 0) + increment
+      zset(k).set(member, score)
+      revisions.set(k, (revisions.get(k) ?? 0) + 1)
+      return score
+    },
     zScore: async (k, m) => zset(k).get(m),
     zRank: async (k, m) => {
       const i = sorted(k).findIndex(e => e.member === m)

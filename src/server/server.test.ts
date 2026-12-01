@@ -115,6 +115,121 @@ async function call<T>(
 
 const best = (day: string): RunInput => autopilot(dailyCourse(day).course)
 
+test('the Sunday daily recap ranks community finishes and links that UTC week’s challenges', async t => {
+  const sunday = '2026-11-29'
+  const monday = addDays(sunday, 1)
+  const ids = [
+    '11110000-1111-4111-8111-111100001111',
+    '22220000-2222-4222-8222-222200002222',
+  ]
+  const [ridge, valley] = ids
+  assert.ok(ridge && valley)
+  const layout = (title: string) => ({
+    title,
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  })
+  for (const [id, title] of [
+    [ridge, 'Sunday Ridge'],
+    [valley, 'Sunday Valley'],
+  ] as const)
+    await redis.set(
+      `community-course:${id}`,
+      JSON.stringify({id, creator: null, layout: layout(title)}),
+    )
+  t.mock.timers.enable({apis: ['Date'], now: new Date(`${sunday}T23:59:59Z`)})
+  const submit = reddit.submitCustomPost
+  let posts = 0
+  reddit.submitCustomPost = (async (opts: Parameters<typeof submit>[0]) => {
+    assert.equal(opts.subredditName, 'updraft_daily_dev')
+    assert.doesNotMatch(JSON.stringify([opts.title, opts.textFallback]), /u\//i)
+    const id = `recap${++posts}`
+    return {
+      id: `t3_${id}`,
+      url: `https://www.reddit.com/r/updraft_daily_dev/comments/${id}/`,
+    }
+  }) as unknown as typeof reddit.submitCustomPost
+  const recap = (day: string, subreddit?: string) =>
+    call<DayRsp>(Endpoint.Day, {day, ...(subreddit ? {subreddit} : {})})
+  const fly = async (id: string, user?: string) => {
+    const input = autopilot(authoredCourse(layout('Same layout')))
+    const result = await call<RunRsp>(Endpoint.Run, {
+      community: id,
+      ...(user ? {user} : {}),
+      body: {day: sunday, input},
+    })
+    assert.equal(result.json.status, 'finished')
+    assert.equal(result.json.saved, Boolean(user))
+  }
+  const share = async (id: string, user: string) => {
+    await redis.set('community-featured', id)
+    const {json} = await recap(sunday)
+    assert.equal(
+      (await call(Endpoint.PublishChallenge, {user, body: json.featured}))
+        .status,
+      200,
+    )
+  }
+  try {
+    const before = (await recap(sunday)).json
+    await fly(ridge, 'recap-ace')
+    await fly(valley, 'recap-ace')
+    await fly(valley, 'recap-bob')
+    await fly(ridge)
+    await share(ridge, 'recap-owner-one')
+    await share(valley, 'recap-owner-two')
+    t.mock.timers.setTime(Date.parse(`${monday}T00:00:00Z`))
+    await fly(ridge, 'recap-bob')
+    await share(ridge, 'recap-owner-three')
+    const after = (await recap(sunday)).json
+    assert.deepEqual(after.communityRecap, {
+      start: addDays(sunday, -6),
+      end: sunday,
+      courses: [
+        {title: 'Sunday Valley', finishes: 2},
+        {title: 'Sunday Ridge', finishes: 1},
+      ],
+      challenges: [
+        {
+          title: 'Sunday Valley',
+          url: 'https://www.reddit.com/r/updraft_daily_dev/comments/recap2/',
+        },
+        {
+          title: 'Sunday Ridge',
+          url: 'https://www.reddit.com/r/updraft_daily_dev/comments/recap1/',
+        },
+      ],
+    })
+    assert.deepEqual(
+      [after.board, after.week?.board, after.players, after.flights],
+      [before.board, before.week?.board, before.players, before.flights],
+    )
+    assert.equal((await recap(monday)).json.communityRecap, undefined)
+    assert.equal(
+      (await recap(sunday, 'foreign')).json.communityRecap,
+      undefined,
+    )
+    await redis.del(`community-course:${valley}`)
+    assert.deepEqual((await recap(sunday)).json.communityRecap?.courses, [
+      {title: 'Sunday Ridge', finishes: 1},
+    ])
+    assert.equal(
+      (await recap(sunday)).json.communityRecap?.challenges.length,
+      1,
+    )
+    assert.deepEqual(
+      (await recap(addDays(sunday, 7))).json.communityRecap?.courses,
+      [{title: 'Sunday Ridge', finishes: 1}],
+    )
+  } finally {
+    reddit.submitCustomPost = submit
+    await redis.del(
+      'community-featured',
+      ...ids.map(id => `community-course:${id}`),
+    )
+  }
+})
+
 test('a challenge post snapshots a verified ghost and only opens in its subreddit', async () => {
   const id = '89999999-9999-9999-9999-999999999999'
   const layout = {
