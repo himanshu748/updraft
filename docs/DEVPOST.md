@@ -16,6 +16,8 @@ Today's fastest pilots and your own best run fly alongside you as ghosts. Older 
 
 Build an eight-sector course in the **Course workshop** on the [submitted daily post](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/). The server tests whether it can be finished before you publish. Each community course has its own leaderboard and ghosts; those flights do not count toward daily or weekly standings.
 
+Try [Updraft Ridge Showcase, the live community-course example](https://www.reddit.com/r/updraft_daily_dev/comments/1yabmbx/).
+
 ## How we built it
 
 Updraft uses Devvit Web, a TypeScript Canvas client, and Devvit Redis. The client sends the throw vector and the frames where the player pressed or released. The server replays those inputs through the same simulation (`src/shared/sim.ts`) and records the time it computes. The same inputs drive the ghost. A scheduled job posts the daily course, and moderators can post it on demand.

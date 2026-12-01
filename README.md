@@ -37,6 +37,8 @@ limited to one course per hour per account. Moderators with post permissions can
 choose **Remove Updraft community course** from a community post's menu.
 Community flights do not affect daily or weekly standings.
 
+Try [Updraft Ridge Showcase, the live community-course example](https://www.reddit.com/r/updraft_daily_dev/comments/1yabmbx/).
+
 When a course is featured, use its chase button on the daily post. Open the
 **Course leaderboard** after flying, then return to the daily post to see its
 separate daily board.
