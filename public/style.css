@@ -58,8 +58,9 @@ button.icon {
   top: 0;
   left: 0;
   right: 0;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
   align-items: flex-start;
   padding: 12px 14px;
   pointer-events: none;
@@ -96,10 +97,8 @@ button.icon {
     0 0 6px rgba(0, 0, 0, 0.35);
 }
 .progress {
-  position: fixed;
-  left: 14px;
-  right: 14px;
-  top: 64px;
+  position: relative;
+  grid-column: 1 / -1;
   height: 6px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.3);
@@ -343,9 +342,8 @@ button[hidden] {
   display: none;
 }
 #rival {
-  position: fixed;
-  left: 14px;
-  top: 78px;
+  grid-column: 1 / -1;
+  justify-self: start;
   padding: 3px 10px;
   border-radius: 999px;
   background: rgba(15, 22, 44, 0.72);
@@ -445,7 +443,7 @@ button[hidden] {
   white-space: nowrap;
 }
 #rival {
-  max-width: calc(100vw - 28px);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -458,16 +456,6 @@ button[hidden] {
     padding: 8px 10px;
   }
   .sub {
-    font-size: 12px;
-  }
-  .progress {
-    top: 52px;
-    left: 10px;
-    right: 10px;
-  }
-  #rival {
-    top: 66px;
-    left: 10px;
     font-size: 12px;
   }
   .hint {
