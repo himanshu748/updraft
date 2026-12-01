@@ -13,6 +13,23 @@ The preview at http://localhost:5180 uses in-memory Redis and seeded ghosts.
 and server. `npm run playtest` installs a build on a Reddit test community
 using the Devvit CLI. `npm run publish` prepares and uploads a release for review.
 
+## Set the featured course from the CLI
+
+After a version with the setting is uploaded and installed, run these from the
+repository with Devvit signed in as the app owner:
+
+```sh
+npx devvit whoami
+npx devvit settings set featuredCoursePostId
+npx devvit settings list
+```
+
+At the prompt, enter the post fullname (for example, `t3_1ya491h` for Paper Ridge
+Rally). Only an existing, unremoved Updraft community-course post in
+`r/updraft_daily_dev` can override the moderator selection. A blank or invalid
+value falls back to **Feature Updraft community course** in the mod menu.
+This setting changes neither the Reddit post author nor the designer credit.
+
 ## Local playtest results
 
 At commit `4016986`, keyboard and touch emulation each completed five local

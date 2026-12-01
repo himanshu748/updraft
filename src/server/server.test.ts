@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import type {AddressInfo, Server} from 'node:net'
 import {after, before, test} from 'node:test'
-import {type Context, reddit, redis, runWithContext} from '@devvit/web/server'
+import {
+  type Context,
+  reddit,
+  redis,
+  runWithContext,
+  settings,
+} from '@devvit/web/server'
 import {
   type DayRsp,
   Endpoint,
@@ -50,7 +56,7 @@ before(async () => {
       {
         appName: 'updraft',
         postId: 't3_123',
-        subredditName: 'updraft_daily_dev',
+        subredditName: req.headers['x-subreddit'] ?? 'updraft_daily_dev',
         userId: username ? `t2_${username}` : undefined,
         username,
         postData: community ? {community} : day ? {day} : undefined,
@@ -76,12 +82,19 @@ after(async () => {
 
 async function call<T>(
   endpoint: string,
-  opts: {user?: string; day?: string; community?: string; body?: unknown} = {},
+  opts: {
+    user?: string
+    day?: string
+    community?: string
+    subreddit?: string
+    body?: unknown
+  } = {},
 ): Promise<{status: number; json: T}> {
   const headers: Record<string, string> = {}
   if (opts.user) headers['x-user'] = opts.user
   if (opts.day) headers['x-day'] = opts.day
   if (opts.community) headers['x-community'] = opts.community
+  if (opts.subreddit) headers['x-subreddit'] = opts.subreddit
   const rsp = await fetch(`${serverURL}/${endpoint}`, {
     method: opts.body === undefined ? 'GET' : 'POST',
     headers,
@@ -91,6 +104,79 @@ async function call<T>(
 }
 
 const best = (day: string): RunInput => autopilot(dailyCourse(day).course)
+
+test('the CLI setting features an existing same-subreddit course and falls back to the moderator selection', async () => {
+  const getSetting = settings.get
+  const getPost = reddit.getPostById
+  const archive = addDays(today, -2)
+  const modCourse = '11111111-1111-1111-1111-111111111111'
+  const cliCourse = '22222222-2222-2222-2222-222222222222'
+  const layout = {
+    title: 'Paper Ridge',
+    theme: 0,
+    sectors: starterSectors.map(feature => ({feature, level: 1})),
+  }
+  let value = 't3_paper'
+  let subredditName = 'updraft_daily_dev'
+  let removed = false
+  let postLookups = 0
+  settings.get = (async (key: string) => {
+    assert.equal(key, 'featuredCoursePostId')
+    return value
+  }) as typeof settings.get
+  reddit.getPostById = (async (id: string) => {
+    assert.equal(id, 't3_paper')
+    postLookups++
+    return {subredditName, removed}
+  }) as unknown as typeof reddit.getPostById
+  try {
+    for (const id of [modCourse, cliCourse])
+      await redis.set(
+        `community-course:${id}`,
+        JSON.stringify({id, creator: 'designer', layout}),
+      )
+    await redis.set('community-post:t3_paper', cliCourse)
+    await redis.set('community-featured', modCourse)
+    const {json} = await call<DayRsp>(Endpoint.Day, {day: archive})
+    assert.equal(json.featured?.courseId, cliCourse)
+    assert.equal(json.featured?.creator, 'designer')
+    const chase = await call<DayRsp>(
+      `${Endpoint.Day}?featured=${cliCourse}&ghost=par&rival=par+pilot`,
+      {day: archive},
+    )
+    assert.equal(chase.json.community?.id, cliCourse)
+    const otherSubreddit = await call<DayRsp>(Endpoint.Day, {
+      subreddit: 'other',
+    })
+    assert.equal(otherSubreddit.json.featured, undefined)
+    assert.equal(postLookups, 2)
+    const assertModFallback = async () => {
+      const {json} = await call<DayRsp>(Endpoint.Day)
+      assert.equal(json.featured?.courseId, modCourse)
+    }
+    for (value of ['', 'https://www.reddit.com/', 't3_unknown'])
+      await assertModFallback()
+    assert.equal(postLookups, 2)
+    value = 't3_paper'
+    subredditName = 'other'
+    await assertModFallback()
+    subredditName = 'updraft_daily_dev'
+    removed = true
+    await assertModFallback()
+    await redis.del(`community-course:${cliCourse}`)
+    await assertModFallback()
+    assert.equal(postLookups, 4)
+  } finally {
+    settings.get = getSetting
+    reddit.getPostById = getPost
+    await redis.del(
+      'community-post:t3_paper',
+      'community-featured',
+      `community-course:${modCourse}`,
+      `community-course:${cliCourse}`,
+    )
+  }
+})
 
 test('a verified community design publishes one race, saves isolated times, and can be removed by a post moderator', async () => {
   const layout: Layout = {

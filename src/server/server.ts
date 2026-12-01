@@ -1,6 +1,6 @@
 import {createHash, randomUUID} from 'node:crypto'
 import type {IncomingMessage, ServerResponse} from 'node:http'
-import {context, reddit, redis} from '@devvit/web/server'
+import {context, reddit, redis, settings} from '@devvit/web/server'
 import type {
   PartialJsonValue,
   TriggerResponse,
@@ -181,8 +181,9 @@ function postDay(): DayKey {
 
 const courseKey = (id: string) => `community-course:${id}`
 const featuredKey = 'community-featured'
+const featuredSubreddit = 'updraft_daily_dev'
 const featureEnabled = () =>
-  context.subredditName?.toLowerCase() === 'updraft_daily_dev'
+  context.subredditName?.toLowerCase() === featuredSubreddit
 
 function checkCommunity(body: unknown) {
   const layout = parseLayout(body)
@@ -261,12 +262,33 @@ async function removeCommunity(): Promise<UiResponse> {
   return {showToast: {text: 'Community course removed.', appearance: 'success'}}
 }
 
-async function featuredCommunity(): Promise<CommunityCourse | undefined> {
-  if (!featureEnabled()) return
-  const id = await redis.get(featuredKey)
+async function readFeaturedCourse(id: string | undefined) {
   if (!id) return
   const record = await redis.get(courseKey(id))
   if (record) return JSON.parse(record) as CommunityCourse
+}
+
+async function configuredFeaturedCourse(): Promise<
+  CommunityCourse | undefined
+> {
+  const configured = await settings.get('featuredCoursePostId')
+  if (typeof configured !== 'string') return
+  const suffix = /^t3_([a-z0-9]+)$/.exec(configured.trim())?.[1]
+  if (!suffix) return
+  const postId = `t3_${suffix}` as const
+  const course = await readFeaturedCourse(
+    await redis.get(`community-post:${postId}`),
+  )
+  if (!course) return
+  const post = await reddit.getPostById(postId)
+  if (post.subredditName.toLowerCase() === featuredSubreddit && !post.removed)
+    return course
+}
+
+async function featuredCommunity(): Promise<CommunityCourse | undefined> {
+  if (!featureEnabled()) return
+  const configured = await configuredFeaturedCourse().catch(() => undefined)
+  return configured ?? readFeaturedCourse(await redis.get(featuredKey))
 }
 
 async function featureCommunity(): Promise<UiResponse> {
