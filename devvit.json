@@ -10,7 +10,7 @@
         "entry": "game.html"
       },
       "featured": {
-        "entry": "game.html?featured=1"
+        "entry": "featured.html"
       }
     }
   },
