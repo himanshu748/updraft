@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {createHash, randomUUID} from 'node:crypto'
 import type {IncomingMessage, ServerResponse} from 'node:http'
 import {context, reddit, redis} from '@devvit/web/server'
 import type {
@@ -12,6 +12,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type Ghost,
   type JoinRsp,
   medalFor,
   type PublishCourseRsp,
@@ -125,9 +126,7 @@ async function route(
   } else {
     switch (endpoint) {
       case Endpoint.Day:
-        rsp = await routeDay(
-          new URLSearchParams(reqMsg.url?.split('?')[1]).has('featured'),
-        )
+        rsp = await routeDay(new URLSearchParams(reqMsg.url?.split('?')[1]))
         break
       case Endpoint.Run:
         rsp = await routeRun(await readJson<RunReq>(reqMsg))
@@ -282,12 +281,45 @@ async function featureCommunity(): Promise<UiResponse> {
   }
 }
 
-async function routeDay(featured: boolean): Promise<DayRsp> {
-  if (featured) {
+const parRival = 'par pilot'
+const ghostId = (ghost: Ghost) =>
+  createHash('sha256')
+    .update(JSON.stringify([ghost.name, ghost.frames, ghost.input]))
+    .digest('hex')
+
+async function routeDay(query: URLSearchParams): Promise<DayRsp> {
+  if (query.has('featured')) {
     const community = await featuredCommunity()
-    if (!community || context.postData?.community !== undefined)
-      throw new HttpError(404, 'Featured course unavailable.')
-    return communityInfo(community)
+    if (
+      !community ||
+      community.id !== query.get('featured') ||
+      context.postData?.community !== undefined
+    )
+      throw new HttpError(404, 'Featured chase unavailable.')
+    const selected = query.get('rival')
+    const requested = query.get('ghost')
+    const result = await communityInfo(community)
+    if (selected === parRival && requested === 'par') return result
+    if (!selected || selected === context.username || !requested)
+      throw new HttpError(404, 'Featured ghost unavailable.')
+    const key = `community:${community.id}`
+    const [frames, input] = await Promise.all([
+      dbBest(key, selected),
+      dbInput(key, selected),
+    ])
+    const ghost =
+      frames !== undefined && input
+        ? {name: selected, frames, input}
+        : undefined
+    if (!ghost || ghostId(ghost) !== requested)
+      throw new HttpError(404, 'Featured ghost unavailable.')
+    return {
+      ...result,
+      ghosts: [
+        ghost,
+        ...result.ghosts.filter(entry => entry.name !== selected),
+      ],
+    }
   }
   const community = await postCommunity()
   if (community) return communityInfo(community)
@@ -302,11 +334,13 @@ async function routeDay(featured: boolean): Promise<DayRsp> {
             if (!course) return
             const key = `community:${course.id}`
             const ghosts = await dbGhosts(key, await dbBoard(key, ghostCount))
+            const rival = ghosts.find(ghost => ghost.name !== user)
             return {
+              courseId: course.id,
+              ghostId: rival ? ghostId(rival) : 'par',
               title: course.layout.title,
               creator: course.creator,
-              rival:
-                ghosts.find(ghost => ghost.name !== user)?.name ?? 'par pilot',
+              rival: rival?.name ?? parRival,
             }
           })
           .catch(() => undefined)

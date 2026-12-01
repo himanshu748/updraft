@@ -4,6 +4,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type FeaturedChase,
   type JoinRsp,
   type PublishCourseRsp,
   type RunReq,
@@ -47,12 +48,14 @@ async function callWithTimeout<T>(
   }
 }
 
-export const fetchDay = (featured = false): Promise<DayRsp> =>
+export const fetchDay = (featured?: FeaturedChase): Promise<DayRsp> =>
   callWithTimeout<DayRsp>(
     Endpoint.Day,
     4000,
     undefined,
-    featured ? '?featured=1' : '',
+    featured
+      ? `?${new URLSearchParams({featured: featured.courseId, ghost: featured.ghostId, rival: featured.rival})}`
+      : '',
   )
 
 // A timeout cannot tell us whether the server saved the run, so never retry it here.

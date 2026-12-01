@@ -4,7 +4,12 @@ import {
   showLoginPrompt,
   showToast,
 } from '@devvit/web/client'
-import type {DayRsp, Ghost, RunRsp} from '../shared/api.ts'
+import {
+  type DayRsp,
+  featuredChaseKey,
+  type Ghost,
+  type RunRsp,
+} from '../shared/api.ts'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
 import {proveCourse} from '../shared/community.ts'
 import {
@@ -105,7 +110,33 @@ let canSubmit = isDayKey(postDate)
 let courseGoal: number | null = null
 let flightGoal: number | null = null
 let info: DayRsp | undefined
-const featured = new URLSearchParams(location.search).has('featured')
+const query = new URLSearchParams(location.search)
+const featured = query.has('featured')
+function readFeaturedChase() {
+  const courseId = query.get('featured')
+  const ghostId = query.get('ghost')
+  const rival = query.get('rival')
+  if (courseId && ghostId && rival) return {courseId, ghostId, rival}
+  if (featured && context?.postId) {
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem(featuredChaseKey(context.postId)) ?? 'null',
+      )
+      if (
+        typeof stored?.courseId === 'string' &&
+        typeof stored.ghostId === 'string' &&
+        typeof stored.rival === 'string'
+      ) {
+        return {
+          courseId: stored.courseId,
+          ghostId: stored.ghostId,
+          rival: stored.rival,
+        }
+      }
+    } catch {}
+  }
+}
+const chase = readFeaturedChase()
 let featuredCourse: string | undefined
 let communityFlight: ReturnType<typeof proveCourse>
 const currentCourse = () => communityFlight ?? dailyCourse(day)
@@ -148,14 +179,17 @@ let camY = 0
 
 async function init(): Promise<void> {
   try {
-    info = await fetchDay(featured)
+    if (featured && !chase) throw Error('Missing featured chase')
+    info = await fetchDay(chase)
     day = info.day
     featuredCourse = featured ? info.community?.id : undefined
     canSubmit = true
   } catch (err) {
     console.warn(`offline; ${err}`)
     if (featured || context?.postData?.community !== undefined) {
-      hud.hint.textContent = 'This community course is unavailable.'
+      hud.hint.textContent = featured
+        ? 'This featured chase has changed or is unavailable. Return to the daily post and reopen it.'
+        : 'This community course is unavailable.'
       hud.hint.hidden = false
       return
     }
@@ -167,10 +201,7 @@ async function init(): Promise<void> {
     const boardHeading = document.querySelector<HTMLElement>('#board-heading')
     if (boardHeading) boardHeading.textContent = 'Course leaderboard'
   }
-  requestedRival = featured
-    ? (info?.ghosts.find(ghost => ghost.name !== info?.username)?.name ??
-      parPilot)
-    : storedRival()
+  requestedRival = chase?.rival ?? storedRival()
   try {
     courseGoal = parseGoal(localStorage.getItem(goalKey(storageCourse())) ?? '')
   } catch {}
@@ -477,7 +508,7 @@ async function finish(): Promise<void> {
   }
   const request = ++nextDayRequest
   try {
-    const next = await fetchDay(featured)
+    const next = await fetchDay(chase)
     if (featured && next.community?.id !== featuredCourse) return
     // A later refresh or a confirmed comment can already have updated this view.
     if (request < appliedDayRequest) return

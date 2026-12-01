@@ -1,5 +1,5 @@
 import {context, requestExpandedMode} from '@devvit/web/client'
-import type {DayRsp} from '../shared/api.ts'
+import {type DayRsp, featuredChaseKey} from '../shared/api.ts'
 import {dailyCourse} from '../shared/bot.ts'
 import {authoredCourse} from '../shared/community.ts'
 import {groundAt} from '../shared/course.ts'
@@ -228,15 +228,20 @@ async function init(): Promise<void> {
     const chase = document.getElementById('featured-chase')
     const name = document.getElementById('featured-name')
     if (feature && chase && name) {
-      const {title, creator, rival} = info.featured
+      const {title, creator, rival, courseId, ghostId} = info.featured
       chase.textContent = `Chase ${pilotName(rival)}`
       name.textContent = `${title} · by u/${creator}`
       feature.hidden = false
       chase.addEventListener('click', event => {
         try {
+          if (!context?.postId) throw Error('No Devvit host')
+          localStorage.setItem(
+            featuredChaseKey(context.postId),
+            JSON.stringify({courseId, ghostId, rival}),
+          )
           requestExpandedMode(event, 'featured')
         } catch {
-          location.href = 'game.html?featured=1'
+          location.href = `game.html?${new URLSearchParams({featured: courseId, ghost: ghostId, rival})}`
         }
       })
     }

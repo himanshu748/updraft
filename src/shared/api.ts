@@ -12,11 +12,13 @@ export type BoardEntry = {rank: number; name: string; frames: number}
 export type WeekEntry = {rank: number; name: string; points: number}
 export type WeekFlight = {day: DayKey; best: number | null}
 export type Ghost = {name: string; frames: number; input: RunInput}
+export type FeaturedChase = {courseId: string; ghostId: string; rival: string}
+export const featuredChaseKey = (postId: string) => `updraft:featured:${postId}`
 
 /** Everything a post needs to render: its day, the board and ghosts to race. */
 export type DayRsp = {
   community?: CommunityCourse
-  featured?: {title: string; creator: string; rival: string}
+  featured?: FeaturedChase & {title: string; creator: string}
   day: DayKey
   today: DayKey
   username: string | null

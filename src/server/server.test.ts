@@ -167,12 +167,24 @@ test('a verified community design publishes one race, saves isolated times, and 
     )
     const daily = await call<DayRsp>(Endpoint.Day)
     assert.deepEqual(daily.json.featured, {
+      courseId: community,
+      ghostId: daily.json.featured?.ghostId,
       title: layout.title,
       creator,
       rival: creator,
     })
     assert.equal(daily.json.community, undefined)
-    const chase = await call<DayRsp>(`${Endpoint.Day}?featured=1`)
+    const featured = daily.json.featured
+    assert.ok(featured)
+    const chasePath = `${Endpoint.Day}?${new URLSearchParams({featured: featured.courseId, ghost: featured.ghostId, rival: featured.rival})}`
+    await redis.set('community-featured', 'another-course')
+    assert.equal((await call(chasePath)).status, 404)
+    await redis.set('community-featured', community)
+    assert.equal(
+      (await call(chasePath.replace(featured.ghostId, 'another-ghost'))).status,
+      404,
+    )
+    const chase = await call<DayRsp>(chasePath)
     assert.equal(chase.json.community?.id, community)
     assert.equal(chase.json.ghosts[0]?.name, creator)
     const input = autopilot(authoredCourse(layout))
@@ -203,7 +215,7 @@ test('a verified community design publishes one race, saves isolated times, and 
     assert.equal(removed, true)
     assert.equal((await call(Endpoint.Day, {community})).status, 404)
     assert.equal((await call<DayRsp>(Endpoint.Day)).json.featured, undefined)
-    assert.equal((await call(`${Endpoint.Day}?featured=1`)).status, 404)
+    assert.equal((await call(chasePath)).status, 404)
   } finally {
     reddit.submitCustomPost = submit
     reddit.getPostById = getPost
