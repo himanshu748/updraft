@@ -25,6 +25,7 @@ import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
 import {bindFlightPointer} from './pointer.ts'
+import {recoveryCue} from './recovery.ts'
 import {
   type Camera,
   fitScale,
@@ -393,8 +394,9 @@ async function finish(): Promise<void> {
     if (!reduceMotion) spawnBurst(scraps, flight.x, flight.y, paper, 16, 160)
   }
   const run = flight
+  const recovery = recoveryCue(run, input)
   const racedGhost = rivalFlight?.ghost
-  showCard(undefined, input, racedGhost, canSubmit)
+  showCard(undefined, input, racedGhost, canSubmit, recovery)
   if (!canSubmit) return
   let rsp: RunRsp | undefined
   try {
@@ -405,7 +407,7 @@ async function finish(): Promise<void> {
   // The player may have restarted while the server was replaying this flight.
   if (flight === run) {
     if (rsp?.improved) recordComment(null)
-    showCard(rsp, input, racedGhost, false)
+    showCard(rsp, input, racedGhost, false, recovery)
   }
   const request = ++nextDayRequest
   try {
@@ -452,6 +454,7 @@ function showCard(
   input: RunInput,
   racedGhost: Ghost | undefined,
   pending: boolean,
+  recovery: string | null,
 ): void {
   const ok = flight.status === 'finished'
   const verified = rsp?.status === 'finished' && rsp.frames === flight.frame
@@ -500,6 +503,7 @@ function showCard(
     lines.push(
       `<div>Made it ${Math.round(flight.progress * 100)}% of the way</div>`,
     )
+    if (recovery) lines.push(`<p class="recovery">${escapeHtml(recovery)}</p>`)
   }
   if (flight.ringsTaken)
     lines.push(
