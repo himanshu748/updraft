@@ -327,24 +327,21 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
   const today = dayKey()
   const user = context.username ?? null
   const {par} = dailyCourse(day)
-  const feature =
-    day === today
-      ? await featuredCommunity()
-          .then(async course => {
-            if (!course) return
-            const key = `community:${course.id}`
-            const ghosts = await dbGhosts(key, await dbBoard(key, ghostCount))
-            const rival = ghosts.find(ghost => ghost.name !== user)
-            return {
-              courseId: course.id,
-              ghostId: rival ? ghostId(rival) : 'par',
-              title: course.layout.title,
-              creator: course.creator,
-              rival: rival?.name ?? parRival,
-            }
-          })
-          .catch(() => undefined)
-      : undefined
+  const feature = await featuredCommunity()
+    .then(async course => {
+      if (!course) return
+      const key = `community:${course.id}`
+      const ghosts = await dbGhosts(key, await dbBoard(key, ghostCount))
+      const rival = ghosts.find(ghost => ghost.name !== user)
+      return {
+        courseId: course.id,
+        ghostId: rival ? ghostId(rival) : 'par',
+        title: course.layout.title,
+        creator: course.creator,
+        rival: rival?.name ?? parRival,
+      }
+    })
+    .catch(() => undefined)
   const board = await dbBoard(day, ghostCount).catch(() => {
     console.warn('current rankings unavailable')
     return null
