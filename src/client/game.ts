@@ -21,6 +21,7 @@ import {
   maxLaunch,
   type RunInput,
 } from '../shared/sim.ts'
+import {CrashMarker} from './crash-marker.ts'
 import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
@@ -99,6 +100,7 @@ let appliedDayRequest = 0
 let scene: Scene
 let mode: Mode = 'loading'
 let flight: Flight
+const crashMarker = new CrashMarker()
 let recorder = new InputRecorder()
 let ghosts: GhostFlight[] = []
 let rival: string | null = null
@@ -386,6 +388,7 @@ async function finish(): Promise<void> {
     toggles: [...recorder.toggles],
   }
   const ok = flight.status === 'finished'
+  crashMarker.record(flight)
   if (ok) sfx.finish()
   else {
     sfx.crash()
@@ -497,9 +500,12 @@ function showCard(
     lines.push(
       `<div class="big">${icon} ${flight.status === 'timeout' ? 'Out of time' : 'Crashed'}</div>`,
     )
-    lines.push(
-      `<div>Made it ${Math.round(flight.progress * 100)}% of the way</div>`,
-    )
+    const progress = Math.round(flight.progress * 100)
+    if (flight.status === 'crashed') {
+      lines.push(
+        `<div>${progress}% along the course. Fly again to see the crash marker.</div>`,
+      )
+    } else lines.push(`<div>Made it ${progress}% of the way</div>`)
   }
   if (flight.ringsTaken)
     lines.push(
@@ -626,7 +632,8 @@ function draw(now: number): void {
     alpha: 1,
     trail,
   })
-  scene.draw(ctx, cam, frame, planes, flight.rings)
+  const marker = mode === 'flying' ? crashMarker.position(day) : undefined
+  scene.draw(ctx, cam, frame, planes, flight.rings, marker)
   drawScraps(ctx, cam, scraps)
   if (mode === 'aim') drawAim(cam, bob)
   const pct = flight.progress * 100

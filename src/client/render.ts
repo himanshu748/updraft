@@ -69,6 +69,7 @@ export class Scene {
     frame: number,
     planes: readonly PlaneSprite[],
     taken: readonly boolean[],
+    crashX: number | undefined,
   ): void {
     const {course} = this
     const t = course.theme
@@ -330,6 +331,35 @@ export class Scene {
     ctx.lineTo(lx + 30 * s, sy(360))
     ctx.lineTo(lx, sy(350))
     ctx.fill()
+
+    if (crashX !== undefined) {
+      const mark = sx(crashX)
+      if (mark >= 0 && mark <= cam.w) {
+        const u = cam.dpr
+        const labelY = cam.h * 0.25
+        ctx.save()
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)'
+        ctx.lineWidth = 1.5 * u
+        ctx.setLineDash([4 * u, 5 * u])
+        ctx.beginPath()
+        ctx.moveTo(mark, labelY + 7 * u)
+        ctx.lineTo(
+          mark,
+          Math.max(labelY + 24 * u, sy(groundAt(course, crashX))),
+        )
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.font = `600 ${12 * u}px system-ui, sans-serif`
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#fff'
+        ctx.strokeStyle = 'rgba(22,30,48,0.8)'
+        ctx.lineWidth = 3 * u
+        const labelX = Math.max(38 * u, Math.min(cam.w - 38 * u, mark))
+        ctx.strokeText('Last crash', labelX, labelY)
+        ctx.fillText('Last crash', labelX, labelY)
+        ctx.restore()
+      }
+    }
 
     for (const p of planes) drawPlane(ctx, cam, p)
     drawLabels(ctx, cam, planes)
