@@ -1,7 +1,11 @@
 #!/usr/bin/env -S node --experimental-strip-types --no-warnings=ExperimentalWarning
 // Local browser preview: the real server routes over in-memory Redis, with a few seeded ghosts.
 import {readFile} from 'node:fs/promises'
-import {createServer} from 'node:http'
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http'
 import {extname, join} from 'node:path'
 import {type Context, reddit, redis, runWithContext} from '@devvit/web/server'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
@@ -60,13 +64,21 @@ async function seed(): Promise<void> {
   }
 }
 
-const server = createServer(async (req, rsp) => {
+async function handleRequest(
+  req: IncomingMessage,
+  rsp: ServerResponse,
+): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost')
   if (url.pathname.startsWith('/api/')) {
     const user = req.headers.cookie?.match(/user=(\w+)/)?.[1] ?? 'himanshu748'
-    const community = new URL(req.headers.referer ?? '/', url).searchParams.get(
-      'course',
-    )
+    let referer: URL
+    try {
+      referer = new URL(req.headers.referer ?? '/', url)
+    } catch {
+      rsp.writeHead(400).end('invalid referer')
+      return
+    }
+    const community = referer.searchParams.get('course')
     const ctx = {
       appName: 'updraft',
       postId: 't3_preview',
@@ -88,11 +100,19 @@ const server = createServer(async (req, rsp) => {
   } catch {
     rsp.writeHead(404).end('not found')
   }
+}
+
+const server = createServer((req, rsp) => {
+  void handleRequest(req, rsp).catch(() => {
+    if (rsp.headersSent) rsp.destroy()
+    else rsp.writeHead(500).end('internal server error')
+  })
 })
 
 await seed()
-server.listen(port, () =>
+server.listen(port, () => {
+  const address = server.address()
   console.log(
-    `Updraft preview on http://localhost:${port} (splash: /splash.html)`,
-  ),
-)
+    `Updraft preview on http://localhost:${typeof address === 'object' && address ? address.port : port} (splash: /splash.html)`,
+  )
+})
