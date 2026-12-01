@@ -426,6 +426,7 @@ button[hidden] {
   display: none;
 }
 #workshop-dialog {
+  pointer-events: auto;
   width: min(calc(100% - 20px), 620px);
   max-height: 94vh;
   overflow: auto;
