@@ -74,3 +74,22 @@ test('Sleepy Harbor tells the player to skip the climb, not release after it', (
     /skipping that climb and gliding/,
   )
 })
+
+test('Sleepy Harbor tells the player to glide from launch when neither single skip works', () => {
+  const {course: harbor} = dailyCourse('2026-11-23')
+  const input = {lx: -83, ly: 47, toggles: [100, 115, 149, 165]}
+  const failed = crash(input, harbor)
+  for (const toggles of [
+    [100, 115],
+    [149, 165],
+  ]) {
+    assert.ok(simulate(harbor, {...input, toggles}).progress < failed.progress)
+  }
+  assert.ok(
+    simulate(harbor, {...input, toggles: []}).progress > failed.progress,
+  )
+  assert.match(
+    recoveryCue(failed, input) ?? '',
+    /glide from launch without climbing/,
+  )
+})
