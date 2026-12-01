@@ -1,17 +1,15 @@
-import type {DayKey} from '../shared/day.ts'
 import type {Flight} from '../shared/sim.ts'
 
 export class CrashMarker {
-  private last: {day: DayKey; x: number} | undefined
+  private last: {courseKey: string; x: number} | undefined
 
-  record(flight: Pick<Flight, 'course' | 'status' | 'x'>): void {
-    const day = flight.course.day
-    if (flight.status === 'crashed') this.last = {day, x: flight.x}
-    if (flight.status === 'finished' && this.last?.day === day)
+  record(courseKey: string, flight: Pick<Flight, 'status' | 'x'>): void {
+    if (flight.status === 'crashed') this.last = {courseKey, x: flight.x}
+    if (flight.status === 'finished' && this.last?.courseKey === courseKey)
       this.last = undefined
   }
 
-  position(day: DayKey): number | undefined {
-    return this.last?.day === day ? this.last.x : undefined
+  position(courseKey: string): number | undefined {
+    return this.last?.courseKey === courseKey ? this.last.x : undefined
   }
 }

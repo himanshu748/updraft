@@ -447,7 +447,7 @@ async function finish(): Promise<void> {
     toggles: [...recorder.toggles],
   }
   const ok = flight.status === 'finished'
-  crashMarker.record(flight)
+  crashMarker.record(storageCourse(), flight)
   if (ok) sfx.finish()
   else {
     sfx.crash()
@@ -699,7 +699,8 @@ function draw(now: number): void {
     alpha: 1,
     trail,
   })
-  const marker = mode === 'flying' ? crashMarker.position(day) : undefined
+  const marker =
+    mode === 'flying' ? crashMarker.position(storageCourse()) : undefined
   scene.draw(ctx, cam, frame, planes, flight.rings, marker)
   drawScraps(ctx, cam, scraps)
   if (mode === 'aim') drawAim(cam, bob)
