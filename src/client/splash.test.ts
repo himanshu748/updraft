@@ -15,6 +15,17 @@ test('the workshop dialog opts into pointer input inside the splash overlay', as
   assert.match(css, /#workshop-dialog\s*\{[^}]*pointer-events:\s*auto;/)
 })
 
+test('the splash can scroll without centering overflowing controls offscreen', async () => {
+  const css = await readFile(
+    new URL('../../public/style.css', import.meta.url),
+    'utf8',
+  )
+  assert.match(
+    css,
+    /\.splash main\s*\{[^}]*place-content:\s*safe center;[^}]*overflow-y:\s*auto;/,
+  )
+})
+
 test('an archived splash names the posted course while the leaderboard is offline', async () => {
   const day = '2026-11-21'
   const {outputFiles} = await build({
