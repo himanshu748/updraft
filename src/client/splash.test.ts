@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url'
 import {runInNewContext} from 'node:vm'
 import {build} from 'esbuild'
 import {dailyCourse} from '../shared/bot.ts'
-import {prettyDay} from '../shared/day.ts'
+import {formatTime, prettyDay} from '../shared/day.ts'
 
 test('an archived splash names the posted course while the leaderboard is offline', async () => {
   const day = '2026-11-21'
@@ -18,11 +18,15 @@ test('an archived splash names the posted course while the leaderboard is offlin
   const [splash] = outputFiles
   assert.ok(splash)
   const title = {textContent: "Today's course"}
+  const blurb = {textContent: ''}
+  const stats = {textContent: ''}
   const button = {addEventListener() {}, textContent: 'Throw'}
   const elements = new Map<string, object>([
     ['map', {getContext() {}, clientWidth: 0, clientHeight: 0}],
     ['start-btn', button],
     ['title', title],
+    ['blurb', blurb],
+    ['stats', stats],
     ['countdown', {textContent: ''}],
   ])
   runInNewContext(splash.text, {
@@ -43,4 +47,10 @@ test('an archived splash names the posted course while the leaderboard is offlin
     `${prettyDay(day)} · ${dailyCourse(day).course.name}`,
   )
   assert.equal(button.textContent, 'Fly this course')
+  assert.match(blurb.textContent, /ahead:/)
+  const {course, par} = dailyCourse(day)
+  assert.equal(
+    stats.textContent,
+    `${course.theme.name} · 🥇 par ${formatTime(par.gold)}`,
+  )
 })

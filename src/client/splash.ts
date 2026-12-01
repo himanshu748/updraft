@@ -10,6 +10,7 @@ import {
   prettyDay,
 } from '../shared/day.ts'
 import {simulate} from '../shared/sim.ts'
+import {flightBriefing} from './briefing.ts'
 import {fetchDay} from './fetch.ts'
 import {type Camera, drawPlane, ghostColors} from './render.ts'
 import {parPilot, personalBest, pickRaceTarget, pilotName} from './rival.ts'
@@ -18,6 +19,7 @@ const canvas = document.getElementById('map') as HTMLCanvasElement
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
 const startBtn = document.getElementById('start-btn') as HTMLButtonElement
 const title = document.getElementById('title') as HTMLElement
+const blurb = document.getElementById('blurb') as HTMLElement
 const stats = document.getElementById('stats') as HTMLElement
 const countdownEl = document.getElementById('countdown') as HTMLElement
 const podium = document.getElementById('podium') as HTMLElement
@@ -157,11 +159,16 @@ function renderCountdown(): void {
   countdownEl.textContent = `Next course in ${countdown()}`
 }
 
+function renderCourse(day: string): string[] {
+  const {course, par} = dailyCourse(day)
+  title.textContent = `${prettyDay(day)} · ${course.name}`
+  blurb.textContent = flightBriefing(course)
+  return [course.theme.name, `🥇 par ${formatTime(par.gold)}`]
+}
+
 async function init(): Promise<void> {
-  if (previewDay !== initialDay) {
-    title.textContent = `${prettyDay(previewDay)} · ${dailyCourse(previewDay).course.name}`
-    startBtn.textContent = 'Fly this course'
-  }
+  stats.textContent = renderCourse(previewDay).join(' · ')
+  if (previewDay !== initialDay) startBtn.textContent = 'Fly this course'
   renderCountdown()
   renderSplash()
   try {
@@ -170,9 +177,7 @@ async function init(): Promise<void> {
     return
   }
   backdropW = 0
-  const {course, par} = dailyCourse(info.day)
-  title.textContent = `${prettyDay(info.day)} · ${course.name}`
-  const parts = [`${course.theme.name}`, `🥇 par ${formatTime(par.gold)}`]
+  const parts = renderCourse(info.day)
   if (info.players)
     parts.push(`${info.players} pilot${info.players > 1 ? 's' : ''}`)
   if (info.board[0])
