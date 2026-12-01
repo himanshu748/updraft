@@ -26,7 +26,7 @@
       },
       {
         "label": "Feature Updraft community course",
-        "description": "Show this course on the daily post.",
+        "description": "Show this course on every daily post.",
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/feature-course"

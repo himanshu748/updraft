@@ -194,6 +194,48 @@ test('a verified community design publishes one race, saves isolated times, and 
     })
     assert.equal(chaseRun.json.saved, true)
     assert.equal(await dbBest(today, 'chaser'), undefined)
+    const archived = addDays(today, -35)
+    const archivePilot = 'archive-chaser'
+    const archiveInput = best(archived)
+    const archiveFlight = simulate(dailyCourse(archived).course, archiveInput)
+    assert.equal(archiveFlight.status, 'finished')
+    await dbSaveRun(archived, archivePilot, archiveFlight.frames, archiveInput)
+    const beforeArchive = await call<DayRsp>(Endpoint.Day, {
+      user: archivePilot,
+      day: archived,
+    })
+    const beforeToday = await call<DayRsp>(Endpoint.Day, {user: archivePilot})
+    assert.equal(beforeArchive.json.day, archived)
+    assert.equal(beforeArchive.json.today, today)
+    assert.deepEqual(beforeArchive.json.featured, beforeToday.json.featured)
+    const archivedFeature = beforeArchive.json.featured
+    assert.equal(archivedFeature?.courseId, community)
+    const archivedChasePath = `${Endpoint.Day}?${new URLSearchParams({featured: archivedFeature.courseId, ghost: archivedFeature.ghostId, rival: archivedFeature.rival})}`
+    const archivedChase = await call<DayRsp>(archivedChasePath, {
+      user: archivePilot,
+      day: archived,
+    })
+    assert.equal(archivedChase.status, 200)
+    assert.equal(archivedChase.json.community?.id, community)
+    assert.equal(archivedChase.json.ghosts[0]?.name, archivedFeature.rival)
+    const archivedRun = await call<RunRsp>(Endpoint.Run, {
+      user: archivePilot,
+      day: archived,
+      body: {day: archivedChase.json.day, input, featuredCourse: community},
+    })
+    assert.equal(archivedRun.json.saved, true)
+    assert.equal(
+      await dbBest(`community:${community}`, archivePilot),
+      archivedRun.json.frames,
+    )
+    assert.deepEqual(
+      await call<DayRsp>(Endpoint.Day, {user: archivePilot, day: archived}),
+      beforeArchive,
+    )
+    assert.deepEqual(
+      await call<DayRsp>(Endpoint.Day, {user: archivePilot}),
+      beforeToday,
+    )
     assert.equal(
       (
         await call(Endpoint.Run, {
@@ -215,6 +257,10 @@ test('a verified community design publishes one race, saves isolated times, and 
     assert.equal(removed, true)
     assert.equal((await call(Endpoint.Day, {community})).status, 404)
     assert.equal((await call<DayRsp>(Endpoint.Day)).json.featured, undefined)
+    assert.equal(
+      (await call<DayRsp>(Endpoint.Day, {day: archived})).json.featured,
+      undefined,
+    )
     assert.equal((await call(chasePath)).status, 404)
   } finally {
     reddit.submitCustomPost = submit
