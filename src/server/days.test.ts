@@ -43,7 +43,7 @@ before(async () => {
       {
         appName: 'updraft',
         postId: 't3_123',
-        subredditName: 'updraft_dev',
+        subredditName: 'updraft_daily_dev',
         userId: username ? 't2_123' : undefined,
         username,
         postData: day ? {day} : undefined,

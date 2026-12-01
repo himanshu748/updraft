@@ -522,7 +522,7 @@ async function finish(): Promise<void> {
   }
   // The player may have restarted while the server was replaying this flight.
   if (flight === run) {
-    if (rsp?.improved) recordComment(null)
+    if (rsp?.improved && !info?.challengeGhost) recordComment(null)
     showCard(rsp, input, racedGhost, false)
   }
   const request = ++nextDayRequest
@@ -557,7 +557,9 @@ function renderLead(): void {
 function renderShare(): void {
   hud.share.textContent = info?.myComment
     ? 'View my comment'
-    : 'Comment my time'
+    : info?.challengeGhost
+      ? 'Share verified time as Updraft'
+      : 'Comment my time'
 }
 
 function recordComment(url: string | null): void {
@@ -672,8 +674,10 @@ function showCard(
   }
   hud.verification.textContent = verification
   const loggedIn = Boolean(info?.username)
-  hud.share.hidden =
-    Boolean(info?.community) || pending || !loggedIn || !(rsp?.best ?? info?.me)
+  const shareable = info?.challengeGhost
+    ? (rsp?.challengeBest ?? info.challengeBest)
+    : !info?.community && (rsp?.best ?? info?.me)
+  hud.share.hidden = pending || !loggedIn || !shareable
   renderShare()
   hud.join.hidden = pending || !loggedIn || Boolean(info?.joined)
   if (!hud.join.hidden) {
