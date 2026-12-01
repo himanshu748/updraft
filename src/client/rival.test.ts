@@ -9,6 +9,7 @@ import {
   personalBest,
   pickRaceTarget,
   pickRival,
+  raceGhosts,
   rivalSplits,
 } from './rival.ts'
 
@@ -24,6 +25,13 @@ const best = (name: string): number =>
 
 test('chases the pilot just ahead', () => {
   assert.equal(pickRival(ghosts, 'cy', best('cy'), null), 'bo')
+})
+
+test('only the default challenge chase uses the pinned replay', () => {
+  const pinned = ghost('ace', 1200)
+  assert.equal(raceGhosts(ghosts, 'bo', pinned)[0], pinned)
+  assert.equal(raceGhosts(ghosts, 'bo')[0], ghosts[0])
+  assert.equal(raceGhosts(ghosts, 'ace', pinned)[0], pinned)
 })
 
 test('works past the ten board rows, from the ghosts', () => {

@@ -46,6 +46,7 @@ import {
   personalBest,
   pickRaceTarget,
   pilotName,
+  raceGhosts,
   rivalSplits,
 } from './rival.ts'
 import {Sfx} from './sfx.ts'
@@ -111,6 +112,8 @@ let courseGoal: number | null = null
 let flightGoal: number | null = null
 let info: DayRsp | undefined
 const query = new URLSearchParams(location.search)
+const challengePost =
+  context?.postData?.challenge !== undefined || query.has('challenge')
 const featured =
   document.body.hasAttribute('data-featured') || query.has('featured')
 function readFeaturedChase() {
@@ -153,6 +156,7 @@ let recorder = new InputRecorder()
 let ghosts: GhostFlight[] = []
 let rival: string | null = null
 let requestedRival: string | null = null
+let usePinnedGhost = true
 let rivalFlight: GhostFlight | undefined
 const rivalColor = '#ffd23f'
 /** The autopilot that set the day's par: always there to race, even before anyone has flown. */
@@ -187,10 +191,16 @@ async function init(): Promise<void> {
     canSubmit = true
   } catch (err) {
     console.warn(`offline; ${err}`)
-    if (featured || context?.postData?.community !== undefined) {
+    if (
+      featured ||
+      challengePost ||
+      context?.postData?.community !== undefined
+    ) {
       hud.hint.textContent = featured
         ? 'This featured chase has changed or is unavailable. Return to the daily post and reopen it.'
-        : 'This community course is unavailable.'
+        : challengePost
+          ? 'This challenge is unavailable.'
+          : 'This community course is unavailable.'
       hud.hint.hidden = false
       return
     }
@@ -241,6 +251,7 @@ function storedRival(): string | null {
 }
 
 function chooseRival(name: string): void {
+  usePinnedGhost = false
   requestedRival = name
   try {
     localStorage.setItem(`updraft:rival:${storageCourse()}`, name)
@@ -262,20 +273,26 @@ function canRace(name: string): boolean {
 
 function renderBoard(): void {
   const rows = info?.board ?? []
-  rival = pickRaceTarget(
-    info?.ghosts ?? [],
-    info?.username ?? null,
-    info?.me?.frames ?? null,
-    requestedRival,
-  )
+  const pinned = usePinnedGhost ? info?.challengeGhost : undefined
+  rival =
+    pinned?.name ??
+    pickRaceTarget(
+      info?.ghosts ?? [],
+      info?.username ?? null,
+      info?.me?.frames ?? null,
+      requestedRival,
+    )
   hud.personalRival.hidden = !info?.me
   hud.personalRival.setAttribute('aria-pressed', String(rival === personalBest))
-  hud.parRival.setAttribute('aria-pressed', String(rival === parPilot))
+  hud.parRival.setAttribute(
+    'aria-pressed',
+    String(!pinned && rival === parPilot),
+  )
   hud.board.replaceChildren(
     ...rows.map(r => {
       const li = document.createElement('li')
       if (r.name === info?.username) li.className = 'me'
-      if (r.name === rival) li.classList.add('rival')
+      if (!pinned && r.name === rival) li.classList.add('rival')
       const raceable = canRace(r.name)
       const row = document.createElement(raceable ? 'button' : 'div')
       row.className = 'row'
@@ -283,7 +300,7 @@ function renderBoard(): void {
       ;(row.children[1] as HTMLElement).textContent = `u/${r.name}`
       if (row instanceof HTMLButtonElement) {
         row.type = 'button'
-        row.setAttribute('aria-pressed', String(r.name === rival))
+        row.setAttribute('aria-pressed', String(!pinned && r.name === rival))
         row.setAttribute('aria-label', `Race u/${r.name}'s ghost`)
         row.addEventListener('click', () => chooseRival(r.name))
       }
@@ -367,8 +384,8 @@ function reset(): void {
   aim = {lx: 0, ly: 0}
   aimFrom = undefined
   acc = 0
-  const list: Ghost[] = (info?.ghosts ?? [])
-    .filter(g => g.name !== info?.username)
+  const pinned = usePinnedGhost ? info?.challengeGhost : undefined
+  const list = raceGhosts(info?.ghosts ?? [], info?.username ?? null, pinned)
     .sort((a, b) => Number(b.name === rival) - Number(a.name === rival))
     .slice(0, info?.me ? 24 : 25)
   if (info?.me) {
@@ -379,7 +396,8 @@ function reset(): void {
     })
   }
   let colorIndex = 0
-  ghosts = [...list, parPilotGhost()].map(ghost => {
+  if (!list.some(ghost => ghost.name === parPilot)) list.push(parPilotGhost())
+  ghosts = list.map(ghost => {
     const mine = ghost.name === personalBest
     const chased = ghost.name === rival
     const par = ghost.name === parPilot

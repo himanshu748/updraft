@@ -378,16 +378,16 @@ button[hidden] {
   position: fixed;
   inset: 0;
   display: grid;
-  place-content: center;
+  place-content: safe center;
+  overflow-y: auto;
   justify-items: center;
   gap: 6px;
   text-align: center;
   padding: 12px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  pointer-events: none;
 }
-.splash main button {
-  pointer-events: auto;
+.splash main #challenge-link {
+  color: inherit;
 }
 .plate {
   display: grid;
