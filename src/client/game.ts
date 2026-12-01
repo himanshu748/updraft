@@ -21,11 +21,11 @@ import {
   maxLaunch,
   type RunInput,
 } from '../shared/sim.ts'
+import {CrashMarker} from './crash-marker.ts'
 import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
 import {bindFlightPointer} from './pointer.ts'
-import {recoveryCue} from './recovery.ts'
 import {
   type Camera,
   fitScale,
@@ -100,6 +100,7 @@ let appliedDayRequest = 0
 let scene: Scene
 let mode: Mode = 'loading'
 let flight: Flight
+const crashMarker = new CrashMarker()
 let recorder = new InputRecorder()
 let ghosts: GhostFlight[] = []
 let rival: string | null = null
@@ -387,6 +388,7 @@ async function finish(): Promise<void> {
     toggles: [...recorder.toggles],
   }
   const ok = flight.status === 'finished'
+  crashMarker.record(flight)
   if (ok) sfx.finish()
   else {
     sfx.crash()
@@ -394,9 +396,8 @@ async function finish(): Promise<void> {
     if (!reduceMotion) spawnBurst(scraps, flight.x, flight.y, paper, 16, 160)
   }
   const run = flight
-  const recovery = recoveryCue(run, input)
   const racedGhost = rivalFlight?.ghost
-  showCard(undefined, input, racedGhost, canSubmit, recovery)
+  showCard(undefined, input, racedGhost, canSubmit)
   if (!canSubmit) return
   let rsp: RunRsp | undefined
   try {
@@ -407,7 +408,7 @@ async function finish(): Promise<void> {
   // The player may have restarted while the server was replaying this flight.
   if (flight === run) {
     if (rsp?.improved) recordComment(null)
-    showCard(rsp, input, racedGhost, false, recovery)
+    showCard(rsp, input, racedGhost, false)
   }
   const request = ++nextDayRequest
   try {
@@ -454,7 +455,6 @@ function showCard(
   input: RunInput,
   racedGhost: Ghost | undefined,
   pending: boolean,
-  recovery: string | null,
 ): void {
   const ok = flight.status === 'finished'
   const verified = rsp?.status === 'finished' && rsp.frames === flight.frame
@@ -500,10 +500,12 @@ function showCard(
     lines.push(
       `<div class="big">${icon} ${flight.status === 'timeout' ? 'Out of time' : 'Crashed'}</div>`,
     )
-    lines.push(
-      `<div>Made it ${Math.round(flight.progress * 100)}% of the way</div>`,
-    )
-    if (recovery) lines.push(`<p class="recovery">${escapeHtml(recovery)}</p>`)
+    const progress = Math.round(flight.progress * 100)
+    if (flight.status === 'crashed') {
+      lines.push(
+        `<div>${progress}% along the course. Fly again to see the crash marker.</div>`,
+      )
+    } else lines.push(`<div>Made it ${progress}% of the way</div>`)
   }
   if (flight.ringsTaken)
     lines.push(
@@ -630,7 +632,8 @@ function draw(now: number): void {
     alpha: 1,
     trail,
   })
-  scene.draw(ctx, cam, frame, planes, flight.rings)
+  const marker = mode === 'flying' ? crashMarker.position(day) : undefined
+  scene.draw(ctx, cam, frame, planes, flight.rings, marker)
   drawScraps(ctx, cam, scraps)
   if (mode === 'aim') drawAim(cam, bob)
   const pct = flight.progress * 100
