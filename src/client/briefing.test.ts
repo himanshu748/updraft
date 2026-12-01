@@ -26,7 +26,7 @@ test('briefing picks the first feature to enter, not the first type or center', 
   )
 })
 
-test('briefing distinguishes headwinds from tailwinds and high rings from low rings', () => {
+test('briefing distinguishes headwinds from tailwinds', () => {
   const wind = {x0: 1000, x1: 1300, y0: 200, y1: 450}
   assert.match(
     flightBriefing({...course, winds: [{...wind, wx: 1}]}),
@@ -35,14 +35,6 @@ test('briefing distinguishes headwinds from tailwinds and high rings from low ri
   assert.match(
     flightBriefing({...course, winds: [{...wind, wx: -1}]}),
     /Headwind/,
-  )
-  assert.match(
-    flightBriefing({...course, rings: [{x: 1000, y: 500}]}),
-    /climb to catch it/,
-  )
-  assert.match(
-    flightBriefing({...course, rings: [{x: 1000, y: 180}]}),
-    /glide down to catch it/,
   )
 })
 
@@ -59,21 +51,26 @@ test('briefing skips features behind launch or past the finish', () => {
   )
 })
 
-test('below-launch ring on Paper Bluff still needs a climb after the standard throw', () => {
+test('Paper Bluff ring briefing is valid for both the quick throw and an upward drag', () => {
   const {course} = dailyCourse('2026-12-12')
   assert.equal(course.name, 'Paper Bluff')
   const first = course.rings.reduce((a, b) => (a.x < b.x ? a : b))
   assert.ok(first.y < course.start.y)
   const index = course.rings.indexOf(first)
-  let glidingPicksUpRing = false
-  let climbingPicksUpRing = false
-  simulate(course, {...coachedThrow, toggles: []}, flight => {
-    if (flight.rings[index]) glidingPicksUpRing = true
-  })
-  simulate(course, {...coachedThrow, toggles: [0, 5]}, flight => {
-    if (flight.rings[index]) climbingPicksUpRing = true
-  })
-  assert.equal(glidingPicksUpRing, false)
-  assert.equal(climbingPicksUpRing, true)
-  assert.equal(flightBriefing(course), 'Boost ring ahead: climb to catch it.')
+  const picksUpRing = (launch: typeof coachedThrow, toggles: number[]) => {
+    let pickedUp = false
+    simulate(course, {...launch, toggles}, flight => {
+      if (flight.rings[index]) pickedUp = true
+    })
+    return pickedUp
+  }
+  const upwardDrag = {lx: -95, ly: 70}
+  assert.equal(picksUpRing(coachedThrow, []), false)
+  assert.equal(picksUpRing(coachedThrow, [0, 5]), true)
+  assert.equal(picksUpRing(upwardDrag, []), true)
+  assert.equal(picksUpRing(upwardDrag, [0, 5]), false)
+  assert.equal(
+    flightBriefing(course),
+    'Boost ring ahead: line up your throw to fly through it.',
+  )
 })
