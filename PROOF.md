@@ -9,3 +9,7 @@ A daily paper-plane race inside Reddit.
 | The archive links directly to today's course when indexed. | [Open evidence](docs/DEVPOST.md) | On the Reddit post, choose Fly today’s course. The course feed is the fallback. |
 
 **Limits.** Live navigation does not prove scores were submitted or that player counts reached any threshold.
+
+## Owner test accounts
+
+On December 2, 2026, at 390px, `u/jhahimanshu653` opened the archived November 21 Lucky Ridge course and saw [“vs your best”](docs/evidence/owner-primary-390.png). In a separate signed-in Chrome profile, `u/Sad-Magazine9819` opened the same course and saw [“vs u/jhahimanshu653”](docs/evidence/owner-secondary-390.png). This verifies that a saved ghost from one account is offered to another. No new flight, score, or challenge post was submitted.
