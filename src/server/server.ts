@@ -610,6 +610,8 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
   if (community) return communityInfo(community)
   const day = postDay()
   const today = dayKey()
+  const todayCourse =
+    day < today ? dbDayPost(today).catch(() => undefined) : undefined
   const user = context.username ?? null
   const {par} = dailyCourse(day)
   const recap = communityRecap(day).catch(err => {
@@ -685,11 +687,18 @@ async function routeDay(query: URLSearchParams): Promise<DayRsp> {
     }
   }
   const summary = await recap
+  const todayPost = coursePostId((await todayCourse) ?? '')
+  const {subredditName} = context
+  const todayCourseUrl =
+    todayPost && subredditName && /^[a-z0-9_]+$/i.test(subredditName)
+      ? `https://www.reddit.com/r/${subredditName}/comments/${todayPost.slice(3)}/`
+      : undefined
   return {
     ...(feature ? {featured: feature} : {}),
     ...(summary ? {communityRecap: summary} : {}),
     day,
     today,
+    ...(todayCourseUrl ? {todayCourseUrl} : {}),
     username: user,
     players: await dbPlayers(day).catch((err: unknown) => {
       console.warn(`player tally unavailable; ${err}`)
