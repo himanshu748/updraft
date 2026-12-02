@@ -12,8 +12,8 @@ import {
 } from '../shared/api.ts'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
 import {proveCourse} from '../shared/community.ts'
+import {nextCourseTeaser} from '../shared/course.ts'
 import {
-  countdown,
   type DayKey,
   dayKey,
   formatTime,
@@ -1071,7 +1071,7 @@ function setGoal(value: number | null): void {
 function renderNext(): void {
   const show = !info?.community && mode === 'done' && !hud.card.hidden
   hud.next.hidden = !show
-  if (show) hud.next.textContent = `Next course in ${countdown()}`
+  if (show) hud.next.textContent = nextCourseTeaser()
 }
 
 resize()

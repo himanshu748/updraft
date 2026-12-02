@@ -1,4 +1,4 @@
-import {type DayKey, weekday} from './day.ts'
+import {addDays, countdown, type DayKey, dayKey, weekday} from './day.ts'
 import {hashString, makeRng} from './rng.ts'
 
 export interface Thermal {
@@ -53,6 +53,11 @@ export interface Course {
 export const groundStep = 80
 export const ceiling = 680
 export const ringRadius = 36
+
+export function nextCourseTeaser(now = new Date()): string {
+  const tomorrow = addDays(dayKey(now), 1)
+  return `Up next: ${themes[weekday(tomorrow)]?.name} · New course day in ${countdown(now)}`
+}
 
 export const themes: readonly Theme[] = [
   {
