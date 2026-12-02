@@ -33,6 +33,7 @@ import {
   dbInput,
   dbRecordCommunityChallenge,
   dbSaveRun,
+  dbSetDayPost,
   dbSetWeek,
   dbWeekBoard,
 } from './db.ts'
@@ -123,6 +124,27 @@ async function call<T>(
 }
 
 const best = (day: string): RunInput => autopilot(dailyCourse(day).course)
+
+test('archive responses link to the indexed daily race in the current subreddit', async () => {
+  const archive = {day: addDays(today, -1), subreddit: 'paper_pilots'}
+  assert.equal(
+    (await call<DayRsp>(Endpoint.Day, archive)).json.todayCourseUrl,
+    undefined,
+  )
+  await dbSetDayPost(today, 't3_todayrace')
+  try {
+    assert.equal(
+      (await call<DayRsp>(Endpoint.Day, archive)).json.todayCourseUrl,
+      'https://www.reddit.com/r/paper_pilots/comments/todayrace/',
+    )
+    assert.equal(
+      (await call<DayRsp>(Endpoint.Day)).json.todayCourseUrl,
+      undefined,
+    )
+  } finally {
+    await redis.del(`post:${today}`)
+  }
+})
 
 test('the Sunday daily recap ranks community finishes and links that UTC week’s challenges', async t => {
   const sunday = '2026-11-29'

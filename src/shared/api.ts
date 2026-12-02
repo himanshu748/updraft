@@ -33,6 +33,7 @@ export type DayRsp = {
   }
   day: DayKey
   today: DayKey
+  todayCourseUrl?: string
   username: string | null
   /** Null when the respective tally could not be confirmed. */
   players: number | null
