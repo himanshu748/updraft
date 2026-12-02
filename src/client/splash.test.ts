@@ -41,6 +41,14 @@ test('an archived splash names the posted course while the leaderboard is offlin
   const blurb = {textContent: ''}
   const stats = {textContent: ''}
   const button = {addEventListener() {}, textContent: 'Throw'}
+  let browse = () => {}
+  let destination = ''
+  const dailyCourses = {
+    hidden: true,
+    addEventListener(_event: string, listener: () => void) {
+      browse = listener
+    },
+  }
   const elements = new Map<string, object>([
     ['map', {getContext() {}, clientWidth: 0, clientHeight: 0}],
     ['start-btn', button],
@@ -48,9 +56,15 @@ test('an archived splash names the posted course while the leaderboard is offlin
     ['blurb', blurb],
     ['stats', stats],
     ['countdown', {textContent: ''}],
+    ['daily-courses', dailyCourses],
   ])
   runInNewContext(splash.text, {
-    require: () => ({context: {postData: {day}}}),
+    require: () => ({
+      context: {postData: {day}, subredditName: 'updraft_daily_dev'},
+      navigateTo: (url: string) => {
+        destination = url
+      },
+    }),
     document: {getElementById: (id: string) => elements.get(id)},
     location: {search: ''},
     URLSearchParams,
@@ -69,6 +83,9 @@ test('an archived splash names the posted course while the leaderboard is offlin
     `${prettyDay(day)} · ${dailyCourse(day).course.name}`,
   )
   assert.equal(button.textContent, 'Fly this course')
+  assert.equal(dailyCourses.hidden, false)
+  browse()
+  assert.equal(destination, 'https://www.reddit.com/r/updraft_daily_dev/new/')
   assert.match(blurb.textContent, /ahead:/)
   const {course, par} = dailyCourse(day)
   assert.equal(

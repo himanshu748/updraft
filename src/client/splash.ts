@@ -1,4 +1,4 @@
-import {context, requestExpandedMode} from '@devvit/web/client'
+import {context, navigateTo, requestExpandedMode} from '@devvit/web/client'
 import {
   type CommunityRecap,
   type DayRsp,
@@ -30,6 +30,7 @@ const stats = document.getElementById('stats') as HTMLElement
 const countdownEl = document.getElementById('countdown') as HTMLElement
 const podium = document.getElementById('podium') as HTMLElement
 const guestInvite = document.getElementById('guest-invite')
+const dailyCourses = document.getElementById('daily-courses')
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 const postDay = context?.postData?.day
 const communityPost = context?.postData?.community !== undefined
@@ -45,6 +46,9 @@ startBtn.addEventListener('click', ev => {
   } catch {
     location.href = `game.html${location.search}`
   }
+})
+dailyCourses?.addEventListener('click', () => {
+  navigateTo('https://www.reddit.com/r/updraft_daily_dev/new/')
 })
 
 let info: DayRsp | undefined
@@ -171,6 +175,10 @@ function storedRival(day: string): string | null {
 function renderCountdown(): void {
   if (communityPost || challengePost || info?.community) return
   countdownEl.textContent = `Next course in ${countdown()}`
+  if (dailyCourses)
+    dailyCourses.hidden =
+      context?.subredditName?.toLowerCase() !== 'updraft_daily_dev' ||
+      (info?.day ?? previewDay) >= (info?.today ?? dayKey())
 }
 
 function renderCourse(day: string): string[] {
