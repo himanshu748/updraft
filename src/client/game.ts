@@ -29,7 +29,7 @@ import {
 } from '../shared/sim.ts'
 import {CrashMarker} from './crash-marker.ts'
 import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
-import {FlightCoach, launchCue} from './flight-coach.ts'
+import {FlightCoach, type LaunchInput, launchCue} from './flight-coach.ts'
 import {goalDelta, goalKey, maxGoalSeconds, parseGoal} from './flight-goal.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
@@ -445,12 +445,12 @@ function reset(): void {
   renderNext()
 }
 
-function launch(): void {
+function launch(input: LaunchInput): void {
   const {course} = currentCourse()
   flight = new Flight(course, aim.lx, aim.ly)
   flightGoal = courseGoal
   mode = 'flying'
-  flightCoach.start()
+  flightCoach.start(input)
   hud.throw.hidden = true
   hud.hint.classList.remove('aiming')
   renderFlightCoach()
@@ -458,12 +458,12 @@ function launch(): void {
   if (!reduceMotion) spawnBurst(scraps, flight.x, flight.y, paper, 12, 140)
 }
 
-function quickThrow(): void {
+function quickThrow(input: LaunchInput): void {
   if (mode !== 'aim') return
   sfx.unlock()
   aimFrom = undefined
   aim = {...coachedThrow}
-  launch()
+  launch(input)
 }
 
 function stepAll(): void {
@@ -882,7 +882,7 @@ function release(x?: number, y?: number, cancel = false): void {
     const thrown = resolveThrow(aim.lx, aim.ly, distance, from.furthest)
     if (thrown) {
       aim = thrown
-      launch()
+      launch('pointer')
     } else {
       aim = {lx: 0, ly: 0}
       hud.hint.textContent = 'Pull back to the left, then let go'
@@ -891,14 +891,16 @@ function release(x?: number, y?: number, cancel = false): void {
 }
 
 bindFlightPointer(canvas, {press, move, release})
-hud.throw.addEventListener('click', quickThrow)
+hud.throw.addEventListener('click', ev =>
+  quickThrow(ev.detail === 0 ? 'keyboard' : 'pointer'),
+)
 canvas.addEventListener('contextmenu', ev => ev.preventDefault())
 window.addEventListener('keydown', ev => {
   if (ev.repeat || ev.target instanceof HTMLInputElement) return
   const onButton = ev.target instanceof HTMLButtonElement
   if ((ev.code === 'Space' && !onButton) || ev.code === 'ArrowUp') {
     ev.preventDefault()
-    if (mode === 'aim') quickThrow()
+    if (mode === 'aim') quickThrow('keyboard')
     else if (mode === 'flying') holding = true
     else if (mode === 'done' && performance.now() - doneAt > 600) reset()
   }
@@ -1035,7 +1037,7 @@ function touchControls(): boolean {
 }
 
 function renderFlightCoach(): void {
-  const cue = flightCoach.cue(flight.frame, holding, touchControls())
+  const cue = flightCoach.cue(flight.frame, holding)
   if (hud.hint.textContent !== cue) hud.hint.textContent = cue
   if (hud.hint.hidden !== !cue) hud.hint.hidden = !cue
 }
