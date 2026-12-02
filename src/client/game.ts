@@ -29,6 +29,7 @@ import {
 } from '../shared/sim.ts'
 import {CrashMarker} from './crash-marker.ts'
 import {fetchDay, postJoin, postRun, postShare} from './fetch.ts'
+import {FlightCoach, type LaunchInput, launchCue} from './flight-coach.ts'
 import {goalDelta, goalKey, maxGoalSeconds, parseGoal} from './flight-goal.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
@@ -100,8 +101,10 @@ const hud = {
 }
 
 const sfx = new Sfx()
+const flightCoach = new FlightCoach()
 const muteKey = 'updraft:muted'
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+const coarsePointer = matchMedia('(pointer: coarse)')
 const scraps: Scrap[] = []
 const paper = '#fffaf3'
 let frameDt = 1 / 60
@@ -436,30 +439,31 @@ function reset(): void {
   hud.throw.hidden = false
   if (focusThrow) hud.throw.focus({preventScroll: true})
   hud.hint.classList.add('aiming')
-  hud.hint.textContent = throwHint()
+  hud.hint.textContent = launchCue(touchControls())
   hud.hint.hidden = false
   hud.time.textContent = formatTime(0)
   renderNext()
 }
 
-function launch(): void {
+function launch(input: LaunchInput): void {
   const {course} = currentCourse()
   flight = new Flight(course, aim.lx, aim.ly)
   flightGoal = courseGoal
   mode = 'flying'
+  flightCoach.start(input)
   hud.throw.hidden = true
   hud.hint.classList.remove('aiming')
-  hud.hint.textContent = 'Hold the sky to climb · release to glide'
+  renderFlightCoach()
   sfx.whoosh()
   if (!reduceMotion) spawnBurst(scraps, flight.x, flight.y, paper, 12, 140)
 }
 
-function quickThrow(): void {
+function quickThrow(input: LaunchInput): void {
   if (mode !== 'aim') return
   sfx.unlock()
   aimFrom = undefined
   aim = {...coachedThrow}
-  launch()
+  launch(input)
 }
 
 function stepAll(): void {
@@ -708,7 +712,7 @@ function loop(now: number): void {
       stepAll()
     }
     hud.time.textContent = formatTime(flight.frame)
-    if (!hud.hint.hidden && flight.frame >= 2.5 * fps) hud.hint.hidden = true
+    if (mode === 'flying') renderFlightCoach()
     if (flight.frame % 6 === 0) renderLead()
   }
   if (!reduceMotion) stepScraps(scraps, dt)
@@ -878,7 +882,7 @@ function release(x?: number, y?: number, cancel = false): void {
     const thrown = resolveThrow(aim.lx, aim.ly, distance, from.furthest)
     if (thrown) {
       aim = thrown
-      launch()
+      launch('pointer')
     } else {
       aim = {lx: 0, ly: 0}
       hud.hint.textContent = 'Pull back to the left, then let go'
@@ -887,14 +891,16 @@ function release(x?: number, y?: number, cancel = false): void {
 }
 
 bindFlightPointer(canvas, {press, move, release})
-hud.throw.addEventListener('click', quickThrow)
+hud.throw.addEventListener('click', ev =>
+  quickThrow(ev.detail === 0 ? 'keyboard' : 'pointer'),
+)
 canvas.addEventListener('contextmenu', ev => ev.preventDefault())
 window.addEventListener('keydown', ev => {
   if (ev.repeat || ev.target instanceof HTMLInputElement) return
   const onButton = ev.target instanceof HTMLButtonElement
   if ((ev.code === 'Space' && !onButton) || ev.code === 'ArrowUp') {
     ev.preventDefault()
-    if (mode === 'aim') quickThrow()
+    if (mode === 'aim') quickThrow('keyboard')
     else if (mode === 'flying') holding = true
     else if (mode === 'done' && performance.now() - doneAt > 600) reset()
   }
@@ -1022,14 +1028,18 @@ function toast(text: string): void {
 try {
   if (localStorage.getItem(muteKey) === '1') setSound(false)
 } catch {}
-function throwHint(): string {
-  const touch =
-    matchMedia('(pointer: coarse)').matches ||
+function touchControls(): boolean {
+  return (
+    coarsePointer.matches ||
     navigator.maxTouchPoints > 0 ||
     window.innerWidth <= 480
-  return touch
-    ? 'Drag left on the sky to aim your own throw'
-    : 'Press Space to throw, or drag left on the sky to aim'
+  )
+}
+
+function renderFlightCoach(): void {
+  const cue = flightCoach.cue(flight.frame, holding)
+  if (hud.hint.textContent !== cue) hud.hint.textContent = cue
+  if (hud.hint.hidden !== !cue) hud.hint.hidden = !cue
 }
 
 function renderGoal(): void {

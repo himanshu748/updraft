@@ -29,6 +29,7 @@ const blurb = document.getElementById('blurb') as HTMLElement
 const stats = document.getElementById('stats') as HTMLElement
 const countdownEl = document.getElementById('countdown') as HTMLElement
 const podium = document.getElementById('podium') as HTMLElement
+const guestInvite = document.getElementById('guest-invite')
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 const postDay = context?.postData?.day
 const communityPost = context?.postData?.community !== undefined
@@ -227,12 +228,14 @@ async function init(): Promise<void> {
         ? 'Challenge unavailable'
         : 'Community course unavailable'
       startBtn.disabled = true
+      if (guestInvite) guestInvite.hidden = true
       countdownEl.hidden = true
       stats.textContent = ''
     }
     return
   }
   backdropW = 0
+  if (guestInvite) guestInvite.hidden = Boolean(info.username)
   const parts = info.community
     ? [`🥇 par ${formatTime(info.par.gold)}`]
     : renderCourse(info.day)

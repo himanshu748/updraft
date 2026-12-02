@@ -19,7 +19,7 @@ race your best ghost or the fastest pilots on the day's course.
 2. Tap to launch, or drag back from the plane and release to aim your throw. Hold to climb and release to glide. Space and Up Arrow also launch and climb.
 3. Use thermals for lift and boost rings for speed. Avoid balloons and fly through the finish gate to set a time.
 
-You can fly as a guest. Sign in to save your time and ghost. See the [mobile judge check](docs/development.md#mobile-judge-check) for the expected guest flow and the evidence still needed on Reddit.
+You can race ghosts as a guest. The first flight gives you a cue when you hold to climb and again when you release to glide. Sign in only if you want to save your time and ghost. See the [mobile judge check](docs/development.md#mobile-judge-check).
 Your finish time appears immediately. The leaderboard waits for the server to replay your flight.
 After your run, check the splits to see where you gained or lost time. Race your personal best, the par pilot, or a pilot from the leaderboard next. Daily medals build the weekly standings from Monday through Sunday. Signed-in pilots can see seven days of their own saved finishes in the post's UTC week and can join the subreddit from the result card.
 
