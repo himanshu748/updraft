@@ -1,5 +1,9 @@
 # Updraft
 
+A daily paper-plane race inside Reddit.
+[Open the submitted Reddit post](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/).
+[Judge proof and limits](PROOF.md).
+
 **A daily race needs a course everyone can play and a time everyone can trust.**
 
 <img src="docs/preview.jpg" width="640" alt="Updraft paper plane ready to launch on the daily course">
