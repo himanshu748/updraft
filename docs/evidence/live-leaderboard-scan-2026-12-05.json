@@ -1,35 +1,15 @@
 {
   "capturedAt": "2026-12-05T15:00:00Z",
   "method": "Read-only GET /api/day from the live archived Reddit post webviews in the signed-in cloud browser. Board and yesterday rows are ordered as returned by the server; no flights, votes, comments, posts or challenge submissions were made during this scan.",
-  "ownerTestAccounts": [
-    "jhahimanshu653",
-    "Sad-Magazine9819"
-  ],
+  "ownerTestAccounts": ["jhahimanshu653", "Sad-Magazine9819"],
   "leaderboards": [
     {
       "title": "Updraft \u00b7 Dec 5 \u00b7 Lazy Valley (Starlit Saturday)",
       "day": "2026-12-05",
       "players": 2,
       "flights": 7,
-      "board": [
-        [
-          "Sad-Magazine9819",
-          1320,
-          1
-        ],
-        [
-          "jhahimanshu653",
-          1320,
-          2
-        ]
-      ],
-      "yesterday": [
-        [
-          "iced_americano_26",
-          1541,
-          1
-        ]
-      ],
+      "board": [["Sad-Magazine9819", 1320, 1], ["jhahimanshu653", 1320, 2]],
+      "yesterday": [["iced_americano_26", 1541, 1]],
       "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/"
     },
     {
@@ -37,13 +17,7 @@
       "day": "2026-12-04",
       "players": 1,
       "flights": 3,
-      "board": [
-        [
-          "iced_americano_26",
-          1541,
-          1
-        ]
-      ],
+      "board": [["iced_americano_26", 1541, 1]],
       "yesterday": [],
       "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1yc9joq/updraft_dec_4_golden_breeze_flyday/"
     },
@@ -152,13 +126,7 @@
       "players": 0,
       "flights": 0,
       "board": [],
-      "yesterday": [
-        [
-          "jhahimanshu653",
-          969,
-          1
-        ]
-      ],
+      "yesterday": [["jhahimanshu653", 969, 1]],
       "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y2bada/updraft_nov_22_golden_canyon_sunday_drift/"
     },
     {
@@ -166,20 +134,8 @@
       "day": "2026-11-21",
       "players": 1,
       "flights": 6,
-      "board": [
-        [
-          "jhahimanshu653",
-          969,
-          1
-        ]
-      ],
-      "yesterday": [
-        [
-          "jhahimanshu653",
-          2269,
-          1
-        ]
-      ],
+      "board": [["jhahimanshu653", 969, 1]],
+      "yesterday": [["jhahimanshu653", 2269, 1]],
       "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/"
     },
     {
@@ -187,13 +143,7 @@
       "day": "2026-11-20",
       "players": 1,
       "flights": 7,
-      "board": [
-        [
-          "jhahimanshu653",
-          2269,
-          1
-        ]
-      ],
+      "board": [["jhahimanshu653", 2269, 1]],
       "yesterday": [],
       "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y18895/updraft_nov_20_copper_breeze_flyday/"
     }
