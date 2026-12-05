@@ -8,7 +8,7 @@ test('the first-flight cues wait for actual climb and glide inputs', () => {
   coach.start('pointer')
   assert.match(launchCue(true), /Tap Throw plane/)
   assert.match(launchCue(false), /Press Space/)
-  assert.equal(coach.cue(200, false), 'Hold the sky to climb')
+  assert.equal(coach.cue(200, false), 'Hold the button or sky to climb')
   assert.equal(coach.cue(201, true), 'Climbing · release to glide')
   assert.equal(coach.cue(250, true), 'Climbing · release to glide')
   assert.equal(coach.cue(251, false), 'Gliding · chase the ghost')
