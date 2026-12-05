@@ -32,3 +32,37 @@ export function bindFlightPointer(
   canvas.addEventListener('pointercancel', cancel)
   canvas.addEventListener('lostpointercapture', cancel)
 }
+
+type HoldButtonControls = {
+  press(): void
+  release(cancel?: boolean): void
+}
+
+/** Bind a thumb-sized hold control without letting a second finger steal it. */
+export function bindHoldButton(
+  button: Pick<HTMLButtonElement, 'addEventListener' | 'setPointerCapture'>,
+  controls: HoldButtonControls,
+): void {
+  let active: number | null = null
+  button.addEventListener('pointerdown', ev => {
+    if (active !== null || !ev.isPrimary || ev.button !== 0) return
+    ev.preventDefault()
+    try {
+      button.setPointerCapture(ev.pointerId)
+    } catch {}
+    active = ev.pointerId
+    controls.press()
+  })
+  button.addEventListener('pointerup', ev => {
+    if (ev.pointerId !== active) return
+    active = null
+    controls.release(false)
+  })
+  const cancel = (ev: PointerEvent): void => {
+    if (ev.pointerId !== active) return
+    active = null
+    controls.release(true)
+  }
+  button.addEventListener('pointercancel', cancel)
+  button.addEventListener('lostpointercapture', cancel)
+}

@@ -140,8 +140,26 @@ button.icon {
 .launch.primary:active {
   transform: translate(-50%, 2px);
 }
+.climb {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(5%, env(safe-area-inset-bottom, 0px)) + 10px);
+  width: 104px;
+  height: 104px;
+  padding: 0 10px;
+  border-radius: 50%;
+  line-height: 1.15;
+  touch-action: none;
+}
+.climb.holding {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 2px 0 #b83200;
+}
 .hint.aiming {
   bottom: calc(max(5%, env(safe-area-inset-bottom, 0px)) + 66px);
+}
+.hint.touch-control {
+  bottom: calc(max(5%, env(safe-area-inset-bottom, 0px)) + 120px);
 }
 .card[hidden],
 .hint[hidden],
