@@ -36,7 +36,7 @@ export class FlightCoach {
     if (this.practiced)
       return frame < 2.5 * fps ? 'Hold to climb · release to glide' : ''
     return this.input === 'pointer'
-      ? 'Hold the sky to climb'
+      ? 'Hold the button or sky to climb'
       : 'Hold Space or ↑ to climb'
   }
 }
