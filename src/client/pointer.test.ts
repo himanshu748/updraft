@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {bindFlightPointer} from './pointer.ts'
+import {bindFlightPointer, bindHoldButton} from './pointer.ts'
 
 function flightPointer() {
   const calls: unknown[][] = []
@@ -62,5 +62,43 @@ test('right-click is ignored and losing pointer capture cancels the gesture', ()
     ['capture', 3],
     ['press', 6, 9],
     ['release', undefined, undefined, true],
+  ])
+})
+
+test('the hold button belongs to one finger and cancellation releases it', () => {
+  const calls: unknown[][] = []
+  const button = Object.assign(new EventTarget(), {
+    setPointerCapture: (id: number) => calls.push(['capture', id]),
+  })
+  bindHoldButton(button, {
+    press: () => calls.push(['press']),
+    release: cancel => calls.push(['release', cancel]),
+  })
+  const emit = (
+    type: string,
+    pointerId: number,
+    isPrimary = true,
+    buttonId = 0,
+  ) =>
+    button.dispatchEvent(
+      Object.assign(new Event(type), {
+        pointerId,
+        isPrimary,
+        button: buttonId,
+      }),
+    )
+  emit('pointerdown', 1)
+  emit('pointerdown', 2)
+  emit('pointerup', 2)
+  emit('pointerup', 1)
+  emit('pointerdown', 3)
+  emit('pointercancel', 3)
+  assert.deepEqual(calls, [
+    ['capture', 1],
+    ['press'],
+    ['release', false],
+    ['capture', 3],
+    ['press'],
+    ['release', true],
   ])
 })

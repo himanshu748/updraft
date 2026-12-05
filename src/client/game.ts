@@ -33,7 +33,7 @@ import {FlightCoach, type LaunchInput, launchCue} from './flight-coach.ts'
 import {goalDelta, goalKey, maxGoalSeconds, parseGoal} from './flight-goal.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
-import {bindFlightPointer} from './pointer.ts'
+import {bindFlightPointer, bindHoldButton} from './pointer.ts'
 import {
   type Camera,
   fitScale,
@@ -76,6 +76,7 @@ const hud = {
   bar: $('progress'),
   hint: $('hint'),
   throw: $<HTMLButtonElement>('throw'),
+  climb: $<HTMLButtonElement>('climb'),
   card: $('card'),
   cardBody: $('card-body'),
   verification: $('verification'),
@@ -437,6 +438,10 @@ function reset(): void {
   const focusThrow = hud.card.contains(document.activeElement)
   hud.card.hidden = true
   hud.throw.hidden = false
+  hud.climb.hidden = true
+  hud.climb.classList.remove('holding')
+  hud.climb.setAttribute('aria-pressed', 'false')
+  hud.hint.classList.remove('touch-control')
   if (focusThrow) hud.throw.focus({preventScroll: true})
   hud.hint.classList.add('aiming')
   hud.hint.textContent = launchCue(touchControls())
@@ -452,7 +457,9 @@ function launch(input: LaunchInput): void {
   mode = 'flying'
   flightCoach.start(input)
   hud.throw.hidden = true
+  hud.climb.hidden = !touchControls()
   hud.hint.classList.remove('aiming')
+  hud.hint.classList.toggle('touch-control', touchControls())
   renderFlightCoach()
   sfx.whoosh()
   if (!reduceMotion) spawnBurst(scraps, flight.x, flight.y, paper, 12, 140)
@@ -499,8 +506,13 @@ function pushTrail(t: number[], x: number, y: number, max: number): void {
 
 async function finish(): Promise<void> {
   mode = 'done'
+  holding = false
   doneAt = performance.now()
   hud.hint.hidden = true
+  hud.climb.hidden = true
+  hud.climb.classList.remove('holding')
+  hud.climb.setAttribute('aria-pressed', 'false')
+  hud.hint.classList.remove('touch-control')
   const input: RunInput = {
     lx: aim.lx,
     ly: aim.ly,
@@ -891,6 +903,15 @@ function release(x?: number, y?: number, cancel = false): void {
 }
 
 bindFlightPointer(canvas, {press, move, release})
+bindHoldButton(hud.climb, {
+  press: () => {
+    sfx.unlock()
+    if (mode === 'flying') holding = true
+  },
+  release: () => {
+    if (mode === 'flying') holding = false
+  },
+})
 hud.throw.addEventListener('click', ev =>
   quickThrow(ev.detail === 0 ? 'keyboard' : 'pointer'),
 )
@@ -1040,6 +1061,12 @@ function renderFlightCoach(): void {
   const cue = flightCoach.cue(flight.frame, holding)
   if (hud.hint.textContent !== cue) hud.hint.textContent = cue
   if (hud.hint.hidden !== !cue) hud.hint.hidden = !cue
+  if (!hud.climb.hidden) {
+    const label = holding ? 'Release to glide' : 'Hold to climb'
+    if (hud.climb.textContent !== label) hud.climb.textContent = label
+    hud.climb.classList.toggle('holding', holding)
+    hud.climb.setAttribute('aria-pressed', String(holding))
+  }
 }
 
 function renderGoal(): void {
