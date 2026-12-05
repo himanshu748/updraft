@@ -1,7 +1,7 @@
 # Updraft
 
 A daily paper-plane race inside Reddit.
-[Open the submitted Reddit post](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/).
+[Open the current judge post](https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/).
 [Judge proof and limits](PROOF.md).
 
 **A daily race needs a course everyone can play and a time everyone can trust.**
@@ -11,15 +11,17 @@ A daily paper-plane race inside Reddit.
 Updraft is a paper-plane race inside Reddit. Ride thermals, hit boost rings, and
 race your best ghost or the fastest pilots on the day's course.
 
-[Open the submitted race on Reddit](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/) ·
+Latest live evidence: the December 5 post recorded both owner test accounts on the same leaderboard, and the archived December 4 leaderboard recorded `u/iced_americano_26`, a username outside those owner accounts. The deployed mobile build shows a large hold-to-climb control on touch screens. These are server records; the outside username is not proof of human performance. Exact evidence and caveats are in [PROOF.md](PROOF.md).
+
+[Open the current race on Reddit](https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/) ·
 [Demo subreddit](https://www.reddit.com/r/updraft_daily_dev/) ·
-[Original Reddit demo](https://youtu.be/KKe-zw4jUCc) ·
+[Live Reddit evidence](https://youtu.be/KYHMYAWMuhU) ·
 [Local Devvit walkthrough](https://youtu.be/-eHnO1w_3ok) ·
 [Devpost](https://devpost.com/software/updraft-vjakg5)
 
 ## How to play
 
-1. [Open the submitted Nov 21 race](https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/) and choose **Throw** or **Chase**. For newer courses, use [the demo subreddit](https://www.reddit.com/r/updraft_daily_dev/).
+1. [Open the current judge race](https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/) and choose **Throw** or **Chase**. For newer courses, use [the demo subreddit](https://www.reddit.com/r/updraft_daily_dev/).
 2. Tap to launch, or drag back from the plane and release to aim your throw. Hold to climb and release to glide. Space and Up Arrow also launch and climb.
 3. Use thermals for lift and boost rings for speed. Avoid balloons and fly through the finish gate to set a time.
 
