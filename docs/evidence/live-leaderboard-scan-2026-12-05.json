@@ -1,0 +1,201 @@
+{
+  "capturedAt": "2026-12-05T15:00:00Z",
+  "method": "Read-only GET /api/day from the live archived Reddit post webviews in the signed-in cloud browser. Board and yesterday rows are ordered as returned by the server; no flights, votes, comments, posts or challenge submissions were made during this scan.",
+  "ownerTestAccounts": [
+    "jhahimanshu653",
+    "Sad-Magazine9819"
+  ],
+  "leaderboards": [
+    {
+      "title": "Updraft \u00b7 Dec 5 \u00b7 Lazy Valley (Starlit Saturday)",
+      "day": "2026-12-05",
+      "players": 2,
+      "flights": 7,
+      "board": [
+        [
+          "Sad-Magazine9819",
+          1320,
+          1
+        ],
+        [
+          "jhahimanshu653",
+          1320,
+          2
+        ]
+      ],
+      "yesterday": [
+        [
+          "iced_americano_26",
+          1541,
+          1
+        ]
+      ],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/"
+    },
+    {
+      "title": "Updraft \u00b7 Dec 4 \u00b7 Golden Breeze (Flyday)",
+      "day": "2026-12-04",
+      "players": 1,
+      "flights": 3,
+      "board": [
+        [
+          "iced_americano_26",
+          1541,
+          1
+        ]
+      ],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1yc9joq/updraft_dec_4_golden_breeze_flyday/"
+    },
+    {
+      "title": "Updraft \u00b7 Dec 3 \u00b7 Brisk Bluff (Thermal Thursday)",
+      "day": "2026-12-03",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1ybf1bz/updraft_dec_3_brisk_bluff_thermal_thursday/"
+    },
+    {
+      "title": "Updraft \u00b7 Dec 2 \u00b7 Copper Canyon (Windy Wednesday)",
+      "day": "2026-12-02",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1yajffu/updraft_dec_2_copper_canyon_windy_wednesday/"
+    },
+    {
+      "title": "Updraft \u00b7 Dec 1 \u00b7 Paper Valley (Tailwind Tuesday)",
+      "day": "2026-12-01",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y9o6bg/updraft_dec_1_paper_valley_tailwind_tuesday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 30 \u00b7 Velvet Harbor (Mist Monday)",
+      "day": "2026-11-30",
+      "players": 0,
+      "flights": 1,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y8tf9p/updraft_nov_30_velvet_harbor_mist_monday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 29 \u00b7 Sleepy Hollow (Sunday Drift)",
+      "day": "2026-11-29",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y80e3h/updraft_nov_29_sleepy_hollow_sunday_drift/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 28 \u00b7 Sleepy Bluff (Starlit Saturday)",
+      "day": "2026-11-28",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y77xby/updraft_nov_28_sleepy_bluff_starlit_saturday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 27 \u00b7 Lucky Gale (Flyday)",
+      "day": "2026-11-27",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y6fbtx/updraft_nov_27_lucky_gale_flyday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 26 \u00b7 Paper Bluff (Thermal Thursday)",
+      "day": "2026-11-26",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y5mq2u/updraft_nov_26_paper_bluff_thermal_thursday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 25 \u00b7 Paper Canyon (Windy Wednesday)",
+      "day": "2026-11-25",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y4sxfa/updraft_nov_25_paper_canyon_windy_wednesday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 24 \u00b7 Velvet Spire (Tailwind Tuesday)",
+      "day": "2026-11-24",
+      "players": 0,
+      "flights": 2,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y3ygbv/updraft_nov_24_velvet_spire_tailwind_tuesday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 23 \u00b7 Sleepy Harbor (Mist Monday)",
+      "day": "2026-11-23",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y33tnk/updraft_nov_23_sleepy_harbor_mist_monday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 22 \u00b7 Golden Canyon (Sunday Drift)",
+      "day": "2026-11-22",
+      "players": 0,
+      "flights": 0,
+      "board": [],
+      "yesterday": [
+        [
+          "jhahimanshu653",
+          969,
+          1
+        ]
+      ],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y2bada/updraft_nov_22_golden_canyon_sunday_drift/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 21 \u00b7 Lucky Ridge (Starlit Saturday)",
+      "day": "2026-11-21",
+      "players": 1,
+      "flights": 6,
+      "board": [
+        [
+          "jhahimanshu653",
+          969,
+          1
+        ]
+      ],
+      "yesterday": [
+        [
+          "jhahimanshu653",
+          2269,
+          1
+        ]
+      ],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y1itqc/updraft_nov_21_lucky_ridge_starlit_saturday/"
+    },
+    {
+      "title": "Updraft \u00b7 Nov 20 \u00b7 Copper Breeze (Flyday)",
+      "day": "2026-11-20",
+      "players": 1,
+      "flights": 7,
+      "board": [
+        [
+          "jhahimanshu653",
+          2269,
+          1
+        ]
+      ],
+      "yesterday": [],
+      "url": "https://www.reddit.com/r/updraft_daily_dev/comments/1y18895/updraft_nov_20_copper_breeze_flyday/"
+    }
+  ]
+}
