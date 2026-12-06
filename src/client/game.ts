@@ -1,4 +1,5 @@
 import {
+  canRunAsUser,
   context,
   navigateTo,
   showLoginPrompt,
@@ -33,6 +34,7 @@ import {FlightCoach, type LaunchInput, launchCue} from './flight-coach.ts'
 import {goalDelta, goalKey, maxGoalSeconds, parseGoal} from './flight-goal.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
+import {flightKey} from './keyboard.ts'
 import {bindFlightPointer, bindHoldButton} from './pointer.ts'
 import {
   type Camera,
@@ -69,6 +71,7 @@ const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
 const canvas = $<HTMLCanvasElement>('view')
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+const shareText = document.querySelector<HTMLTextAreaElement>('#share-text')
 const hud = {
   time: $('time'),
   name: $('course-name'),
@@ -380,6 +383,7 @@ function renderWeek(): void {
 }
 
 function reset(): void {
+  if (shareText) shareText.hidden = true
   const {course} = currentCourse()
   flight = new Flight(course, -1, 0)
   recorder = new InputRecorder()
@@ -573,9 +577,7 @@ function renderLead(): void {
 function renderShare(): void {
   hud.share.textContent = info?.myComment
     ? 'View my comment'
-    : info?.challengeGhost
-      ? 'Share verified time as Updraft'
-      : 'Comment my time'
+    : 'Share as me or copy'
 }
 
 function recordComment(url: string | null): void {
@@ -917,9 +919,7 @@ hud.throw.addEventListener('click', ev =>
 )
 canvas.addEventListener('contextmenu', ev => ev.preventDefault())
 window.addEventListener('keydown', ev => {
-  if (ev.repeat || ev.target instanceof HTMLInputElement) return
-  const onButton = ev.target instanceof HTMLButtonElement
-  if ((ev.code === 'Space' && !onButton) || ev.code === 'ArrowUp') {
+  if (flightKey(ev.code, ev.repeat, ev.target as HTMLElement | null)) {
     ev.preventDefault()
     if (mode === 'aim') quickThrow('keyboard')
     else if (mode === 'flying') holding = true
@@ -965,7 +965,7 @@ hud.login.addEventListener('click', () => {
     showLoginPrompt()
   } catch {}
 })
-hud.share.addEventListener('click', async () => {
+hud.share.addEventListener('click', async event => {
   const url = info?.myComment
   if (url) {
     try {
@@ -978,8 +978,23 @@ hud.share.addEventListener('click', async () => {
   const run = flight
   hud.share.disabled = true
   try {
-    const rsp = await postShare({day})
+    const asUser = await canRunAsUser(event).catch(() => false)
+    const rsp = await postShare({day, asUser})
     if (flight !== run) return
+    if ('text' in rsp) {
+      if (shareText) {
+        shareText.value = rsp.text
+        shareText.hidden = false
+        shareText.select()
+      }
+      try {
+        await navigator.clipboard.writeText(rsp.text)
+        toast('Copied your time')
+      } catch {
+        toast('Select the result text to copy it.')
+      }
+      return
+    }
     recordComment(rsp.commentUrl)
     toast(
       rsp.existing

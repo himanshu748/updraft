@@ -19,11 +19,9 @@ export type CommunityCourse = {
   layout: Layout
 }
 
-export function courseDesigner(
-  creator: CommunityCourse['creator'],
-): string | undefined {
+export function courseDesigner(creator: CommunityCourse['creator']): string {
   if (creator === null) return 'Updraft'
-  if (creator.toLowerCase() === 'jhahimanshu653') return 'u/jhahimanshu653'
+  return `u/${creator}`
 }
 
 export const starterSectors: readonly Feature[] = [

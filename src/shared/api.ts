@@ -80,9 +80,9 @@ export type RunRsp = {
   streak: number | null
 }
 
-export type ShareReq = {day: DayKey}
+export type ShareReq = {day: DayKey; asUser?: boolean}
 /** `existing` when your best was already commented, so nothing new was posted. */
-export type ShareRsp = {commentUrl: string; existing: boolean}
+export type ShareRsp = {commentUrl: string; existing: boolean} | {text: string}
 export type JoinRsp = {joined: true}
 export type CheckCourseRsp = {frames: number}
 export type PublishCourseRsp = {url: string}
