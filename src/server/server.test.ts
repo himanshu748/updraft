@@ -1280,7 +1280,8 @@ test('a denied USER comment returns verified copy text without posting as APP', 
   assert.equal(copy.status, 200)
   assert.ok('text' in copy.json)
   assert.deepEqual(await share(true), copy)
-  assert.equal(submit.mock.callCount(), 1)
+  assert.deepEqual(await share(true), copy)
+  assert.equal(submit.mock.callCount(), 2)
   const options = submit.mock.calls[0]?.arguments[0]
   assert.equal(options?.runAs, 'USER')
   assert.equal(options?.id, 't1_results')

@@ -985,8 +985,7 @@ async function routeShare(req: ShareReq): Promise<ShareRsp> {
       runAs: 'USER',
     })
   } catch (err) {
-    if (err instanceof Error && err.message === 'failed to reply to comment')
-      await dbReleaseShare(day, user, best)
+    await releaseRejectedComment(err, day, user, best)
     return {text}
   }
   const url = new URL(comment.permalink, 'https://www.reddit.com/').toString()
@@ -1012,6 +1011,29 @@ async function shareSticky(
   } catch {
     return undefined
   }
+}
+
+async function releaseRejectedComment(
+  error: unknown,
+  day: DayKey,
+  user: string,
+  frames: number,
+): Promise<void> {
+  const code =
+    error && typeof error === 'object' && 'code' in error ? error.code : null
+  const message = error instanceof Error ? error.message : ''
+  const denied =
+    code === 7 ||
+    code === 16 ||
+    code === 'PERMISSION_DENIED' ||
+    code === 'UNAUTHENTICATED' ||
+    message === 'User permission not granted' ||
+    message.startsWith('To call this API with \'runAs: "USER"\'') ||
+    message.startsWith('UserActions plugin is not enabled.')
+  if (!denied && message !== 'failed to reply to comment') return
+  await dbReleaseShare(day, user, frames).catch(err =>
+    console.warn('Share claim could not be released:', err),
+  )
 }
 
 async function shareChallengeTime(asUser: boolean): Promise<ShareRsp> {
@@ -1052,10 +1074,7 @@ async function shareChallengeTime(asUser: boolean): Promise<ShareRsp> {
       runAs: 'USER',
     })
   } catch (err) {
-    // Devvit emits this only for a Reddit response that contains API errors.
-    if (err instanceof Error && err.message === 'failed to reply to comment') {
-      await dbReleaseShare(key, user, 0)
-    }
+    await releaseRejectedComment(err, key, user, 0)
     return {text}
   }
   const url = `https://www.reddit.com/r/${featuredSubreddit}/comments/${post.slice(3)}/_/${comment.id.slice(3)}/`
