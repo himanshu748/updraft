@@ -1,19 +1,19 @@
 # Updraft
 
-A daily paper-plane race inside Reddit.
-[Open the current judge post](https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/).
-[Judge proof and limits](PROOF.md).
+A daily paper-plane race inside a Reddit post.
 
-**A daily race needs a course everyone can play and a time everyone can trust.**
+**How a round plays (about a minute):** open today's post and tap **Throw**. Drag back
+from the plane and let go to launch. Hold to climb, release to glide. Ride thermals for
+lift, thread boost rings for speed, dodge balloons, and cross the finish gate. Your time
+shows up straight away. Then race the par pilot, your own ghost, or a pilot from the
+leaderboard, and shave off another second. Everyone in the subreddit flies the same
+course today, and tomorrow brings a new one.
+
+[Play today's judge race](https://www.reddit.com/r/updraft_daily_dev/comments/1ydvydz/updraft_dec_6_brisk_spire_sunday_drift/) · [Judge proof and limits](PROOF.md)
 
 <img src="docs/preview.jpg" width="640" alt="Updraft paper plane ready to launch on the daily course">
 
-Updraft is a paper-plane race inside Reddit. Ride thermals, hit boost rings, and
-race your best ghost or the fastest pilots on the day's course.
-
-Latest live evidence: the December 5 post recorded both owner test accounts on the same leaderboard, and the archived December 4 leaderboard recorded `u/iced_americano_26`, a username outside those owner accounts. The deployed mobile build shows a large hold-to-climb control on touch screens. These are server records; the outside username is not proof of human performance. Exact evidence and caveats are in [PROOF.md](PROOF.md).
-
-[Open the current race on Reddit](https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/) ·
+[Open the current race on Reddit](https://www.reddit.com/r/updraft_daily_dev/comments/1ydvydz/updraft_dec_6_brisk_spire_sunday_drift/) ·
 [Demo subreddit](https://www.reddit.com/r/updraft_daily_dev/) ·
 [Live Reddit evidence](https://youtu.be/KYHMYAWMuhU) ·
 [Local Devvit walkthrough](https://youtu.be/-eHnO1w_3ok) ·
@@ -21,7 +21,7 @@ Latest live evidence: the December 5 post recorded both owner test accounts on t
 
 ## How to play
 
-1. [Open the current judge race](https://www.reddit.com/r/updraft_daily_dev/comments/1yd3ept/updraft_dec_5_lazy_valley_starlit_saturday/) and choose **Throw** or **Chase**. For newer courses, use [the demo subreddit](https://www.reddit.com/r/updraft_daily_dev/).
+1. [Open the current judge race](https://www.reddit.com/r/updraft_daily_dev/comments/1ydvydz/updraft_dec_6_brisk_spire_sunday_drift/) and choose **Throw** or **Chase**. For newer courses, use [the demo subreddit](https://www.reddit.com/r/updraft_daily_dev/).
 2. Tap to launch, or drag back from the plane and release to aim your throw. Hold to climb and release to glide. Space and Up Arrow also launch and climb.
 3. Use thermals for lift and boost rings for speed. Avoid balloons and fly through the finish gate to set a time.
 
@@ -61,6 +61,10 @@ separate daily board.
 
 The local preview uses in-memory storage and a mock Reddit post, so it can run
 the whole workshop-to-race flow without posting to Reddit.
+
+## Judge notes
+
+Latest live evidence: the December 5 post recorded both owner test accounts on the same leaderboard, and the archived December 4 leaderboard recorded `u/iced_americano_26`, a username outside those owner accounts. The deployed mobile build shows a large hold-to-climb control on touch screens. These are server records; the outside username is not proof of human performance. Exact evidence and caveats are in [PROOF.md](PROOF.md).
 
 ## How it uses Devvit
 
