@@ -59,10 +59,16 @@
       <p id="next" class="dim next" hidden></p>
       <div class="actions">
         <button id="again" type="button" class="primary">Fly again</button>
-        <button id="share" type="button">Comment my time</button>
+        <button id="share" type="button">Share my time</button>
         <button id="join" type="button" hidden>Join for tomorrow's race</button>
         <button id="login" type="button">Log in to save your time</button>
       </div>
+      <textarea
+        id="share-text"
+        aria-label="Shareable flight time"
+        readonly
+        hidden
+      ></textarea>
       <fieldset class="race-targets">
         <legend>Next race target</legend>
         <button id="personal-rival" type="button" aria-pressed="false" hidden>

@@ -46,13 +46,17 @@ let serverURL: string
 let restoreRedis: () => void
 let comments: string[] = []
 const submitComment = reddit.submitComment.bind(reddit)
+const getComments = reddit.getComments.bind(reddit)
 const setUserFlair = reddit.setUserFlair.bind(reddit)
 const removeUserFlair = reddit.removeUserFlair.bind(reddit)
 
 before(async () => {
   restoreRedis = installMemoryRedis(redis)
+  reddit.getComments = (({postId}: {postId: string}) => ({
+    all: async () => [{id: 't1_results', stickied: true, parentId: postId}],
+  })) as unknown as typeof reddit.getComments
   reddit.submitComment = (async (opts: {text: string; runAs?: string}) => {
-    assert.equal(opts.runAs, 'APP')
+    assert.equal(opts.runAs, 'USER')
     assert.doesNotMatch(opts.text, /u\//i)
     comments.push(opts.text)
     return {permalink: '/r/updraft/comments/abc/def/'}
@@ -91,6 +95,7 @@ before(async () => {
 after(async () => {
   restoreRedis()
   reddit.submitComment = submitComment
+  reddit.getComments = getComments
   reddit.setUserFlair = setUserFlair
   reddit.removeUserFlair = removeUserFlair
   await new Promise<void>((resolve, reject) =>
@@ -429,7 +434,7 @@ test('challenge replies require a verified time on that exact post and are app-a
     return {id: 't1_reply'}
   }) as unknown as typeof publish
   const share = (opts = profile) =>
-    call<ShareRsp>(Endpoint.Share, {...opts, body: {day: today}})
+    call<ShareRsp>(Endpoint.Share, {...opts, body: {day: today, asUser: true}})
   try {
     await redis.set(
       `community-course:${id}`,
@@ -472,20 +477,24 @@ test('challenge replies require a verified time on that exact post and are app-a
     assert.equal(replies.length, 0)
     visible = true
     rejected = true
-    assert.equal((await share()).status, 502)
+    assert.ok('text' in (await share()).json)
     rejected = false
     const results = await Promise.all([share(), share()])
     assert.ok(
-      results.some(({status, json}) => status === 200 && !json.existing),
+      results.some(
+        ({status, json}) =>
+          status === 200 && 'existing' in json && !json.existing,
+      ),
     )
     assert.equal(replies.length, 1)
-    assert.equal(replies[0]?.id, 't3_123')
-    assert.equal(replies[0]?.runAs, 'APP')
+    assert.equal(replies[0]?.id, 't1_results')
+    assert.equal(replies[0]?.runAs, 'USER')
     const reply = replies[0]
     assert.ok(reply && 'text' in reply && typeof reply.text === 'string')
     assert.match(reply.text, /Tied the pinned ghost!/)
     assert.doesNotMatch(reply.text, /u\/|reply-pilot|other-pilot/i)
     const duplicate = await share()
+    assert.ok('commentUrl' in duplicate.json)
     assert.deepEqual(duplicate.json, {
       commentUrl:
         'https://www.reddit.com/r/updraft_daily_dev/comments/123/_/reply/',
@@ -501,7 +510,7 @@ test('challenge replies require a verified time on that exact post and are app-a
       body: {input},
     })
     ambiguous = true
-    assert.equal((await share({...profile, challenge: other})).status, 500)
+    assert.ok('text' in (await share({...profile, challenge: other})).json)
     ambiguous = false
     assert.equal((await share({...profile, challenge: other})).status, 409)
     assert.equal(replies.length, 2)
@@ -709,10 +718,10 @@ test('scheduled curation retires only mapped local courses and publishes one ver
   }
 })
 
-test('designer credit is limited to the Updraft showcase and project owner', () => {
+test('designer credit names showcase and workshop creators', () => {
   assert.equal(courseDesigner(null), 'Updraft')
-  assert.equal(courseDesigner('JhaHimanshu653'), 'u/jhahimanshu653')
-  assert.equal(courseDesigner('Sad-Magazine9819'), undefined)
+  assert.equal(courseDesigner('JhaHimanshu653'), 'u/JhaHimanshu653')
+  assert.equal(courseDesigner('Sad-Magazine9819'), 'u/Sad-Magazine9819')
 })
 
 test('showcase publication retries course storage failures and resets only a no-submit receipt', async () => {
@@ -783,7 +792,9 @@ test('showcase publication retries course storage failures and resets only a no-
   }
 })
 
-test('a verified community design publishes one race, saves isolated times, and can be removed by a post moderator', async () => {
+test('a verified community design publishes one race, saves isolated times, and can be removed by a post moderator', async t => {
+  const today = '2027-01-03'
+  t.mock.timers.enable({apis: ['Date'], now: new Date(`${today}T12:00:00Z`)})
   const layout: Layout = {
     title: 'Paper Ridge',
     theme: 0,
@@ -937,9 +948,20 @@ test('a verified community design publishes one race, saves isolated times, and 
       await call<DayRsp>(Endpoint.Day, {user: archivePilot, day: archived}),
       beforeArchive,
     )
-    assert.deepEqual(
-      await call<DayRsp>(Endpoint.Day, {user: archivePilot}),
-      beforeToday,
+    const afterToday = await call<DayRsp>(Endpoint.Day, {user: archivePilot})
+    const {communityRecap: beforeRecap, ...beforeRanked} = beforeToday.json
+    const {communityRecap: afterRecap, ...afterRanked} = afterToday.json
+    assert.equal(afterToday.status, beforeToday.status)
+    assert.deepEqual(afterRanked, beforeRanked)
+    assert.ok(beforeRecap && afterRecap)
+    const beforeCourse = beforeRecap.courses.find(
+      course => course.title === layout.title,
+    )
+    assert.ok(beforeCourse)
+    assert.equal(
+      afterRecap.courses.find(course => course.title === layout.title)
+        ?.finishes,
+      beforeCourse.finishes + 1,
     )
     assert.equal(
       (
@@ -1202,9 +1224,10 @@ test('sharing posts the best time as a comment', async () => {
   comments = []
   const {status, json} = await call<ShareRsp>(Endpoint.Share, {
     user: 'alice',
-    body: {day: today},
+    body: {day: today, asUser: true},
   })
   assert.equal(status, 200)
+  assert.ok('commentUrl' in json)
   assert.equal(
     json.commentUrl,
     'https://www.reddit.com/r/updraft/comments/abc/def/',
@@ -1213,8 +1236,9 @@ test('sharing posts the best time as a comment', async () => {
   assert.match(comments[0] ?? '', /#1 of \d+/)
   const again = await call<ShareRsp>(Endpoint.Share, {
     user: 'alice',
-    body: {day: today},
+    body: {day: today, asUser: true},
   })
+  assert.ok('commentUrl' in again.json)
   assert.equal(again.json.existing, true)
   assert.equal(again.json.commentUrl, json.commentUrl)
   assert.equal(comments.length, 1, 'a second tap must not post again')
@@ -1222,6 +1246,22 @@ test('sharing posts the best time as a comment', async () => {
   assert.equal(day.json.myComment, json.commentUrl)
   const anon = await call<ErrorRsp>(Endpoint.Share, {body: {day: today}})
   assert.equal(anon.status, 401)
+})
+
+test('sharing without consent or a sticky returns copy text without posting', async t => {
+  const user = 'copy-pilot'
+  await call<RunRsp>(Endpoint.Run, {user, body: {input: best(today)}})
+  const submit = t.mock.method(reddit, 'submitComment')
+  const share = (asUser: boolean) =>
+    call<ShareRsp>(Endpoint.Share, {user, body: {day: today, asUser}})
+  const refused = await share(false)
+  assert.equal(refused.status, 200)
+  assert.ok('text' in refused.json)
+  t.mock.method(reddit, 'getComments', () => ({
+    all: async () => [{id: 't1_unpinned', parentId: 't3_123', stickied: false}],
+  }))
+  assert.deepEqual(await share(true), refused)
+  assert.equal(submit.mock.callCount(), 0)
 })
 
 test('Reddit posting and joining are unavailable outside the demo subreddit', async () => {
@@ -1354,7 +1394,8 @@ test('one share posts while a concurrent request and a missing receipt cannot po
     if (key === `shares:${today}`) throw Error('share receipt unavailable')
     return saveHash(key, values)
   }
-  const share = () => call<ShareRsp>(Endpoint.Share, {user, body: {day: today}})
+  const share = () =>
+    call<ShareRsp>(Endpoint.Share, {user, body: {day: today, asUser: true}})
   try {
     const first = share()
     await Promise.race([submitted, first])

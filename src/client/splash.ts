@@ -53,6 +53,9 @@ dailyCourses?.addEventListener('click', () => {
 })
 
 const subreddit = context?.subredditName
+document.getElementById('support')?.addEventListener('click', () => {
+  navigateTo('https://www.reddit.com/message/compose/?to=r%2Fupdraft_daily_dev')
+})
 const courseFeed =
   subreddit && /^[a-z0-9_]+$/i.test(subreddit)
     ? `https://www.reddit.com/r/${subreddit}/new/`
@@ -260,7 +263,7 @@ async function init(): Promise<void> {
     : renderCourse(info.day)
   if (info.community) {
     const designer = courseDesigner(info.community.creator)
-    if (designer) parts.unshift(`Designed by ${designer}`)
+    parts.unshift(`Designed by ${designer}`)
     title.textContent = info.community.layout.title
     blurb.textContent = flightBriefing(authoredCourse(info.community.layout))
     countdownEl.textContent = info.challengeGhost
@@ -299,7 +302,7 @@ async function init(): Promise<void> {
       const {title, creator, rival, courseId, ghostId} = info.featured
       chase.textContent = `Chase ${pilotName(rival)}`
       const designer = courseDesigner(creator)
-      name.textContent = designer ? `${title} · by ${designer}` : title
+      name.textContent = `${title} · by ${designer}`
       feature.hidden = false
       const publish =
         document.querySelector<HTMLButtonElement>('#publish-challenge')

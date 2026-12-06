@@ -946,7 +946,8 @@ async function routeJoin(): Promise<JoinRsp> {
 async function routeShare(req: ShareReq): Promise<ShareRsp> {
   if (!featureEnabled())
     throw new HttpError(404, 'Comment sharing unavailable.')
-  if (context.postData?.challenge !== undefined) return shareChallengeTime()
+  if (context.postData?.challenge !== undefined)
+    return shareChallengeTime(req?.asUser === true)
   if (context.postData?.community !== undefined)
     throw new HttpError(
       400,
@@ -967,6 +968,9 @@ async function routeShare(req: ShareReq): Promise<ShareRsp> {
   const medal = medalFor(best, par)
   const badge = {gold: '🥇', silver: '🥈', bronze: '🥉', none: '✈️'}[medal]
   const players = await dbPlayers(day)
+  const text = `${badge} I flew ${prettyDay(day)}'s Updraft in **${formatTime(best)}**, #${rank} of ${players}.`
+  const sticky = req.asUser === true ? await shareSticky(t3) : undefined
+  if (!sticky) return {text}
   if (!(await dbClaimShare(day, user, best))) {
     const receipt = await dbShare(day, user)
     if (receipt && receipt.frames <= best)
@@ -976,13 +980,14 @@ async function routeShare(req: ShareReq): Promise<ShareRsp> {
   let comment: Awaited<ReturnType<typeof reddit.submitComment>>
   try {
     comment = await reddit.submitComment({
-      id: t3,
-      text: `${badge} A pilot flew ${prettyDay(day)}'s Updraft in **${formatTime(best)}**, #${rank} of ${players}.`,
-      runAs: 'APP',
+      id: sticky,
+      text,
+      runAs: 'USER',
     })
   } catch (err) {
-    await dbReleaseShare(day, user, best)
-    throw err
+    if (err instanceof Error && err.message === 'failed to reply to comment')
+      await dbReleaseShare(day, user, best)
+    return {text}
   }
   const url = new URL(comment.permalink, 'https://www.reddit.com/').toString()
   try {
@@ -993,7 +998,23 @@ async function routeShare(req: ShareReq): Promise<ShareRsp> {
   return {commentUrl: url, existing: false}
 }
 
-async function shareChallengeTime(): Promise<ShareRsp> {
+async function shareSticky(
+  postId: `t3_${string}`,
+): Promise<`t1_${string}` | undefined> {
+  try {
+    const comments = await reddit
+      .getComments({postId, depth: 1, limit: 25})
+      .all()
+    return comments.find(
+      comment =>
+        comment.parentId === postId && comment.stickied && !comment.removed,
+    )?.id
+  } catch {
+    return undefined
+  }
+}
+
+async function shareChallengeTime(asUser: boolean): Promise<ShareRsp> {
   const challenge = await postChallenge()
   const post = coursePostId(context.postId ?? '')
   if (!challenge || !post) throw new HttpError(404, 'Challenge unavailable.')
@@ -1010,30 +1031,32 @@ async function shareChallengeTime(): Promise<ShareRsp> {
     )
   if (!(await isVisibleCommunityPost(post)))
     throw new HttpError(404, 'Challenge post unavailable.')
-  if (!(await dbClaimShare(key, user, 0))) {
-    const previous = await dbShare(key, user)
-    if (previous) return {commentUrl: previous.url, existing: true}
-    throw new HttpError(409, 'Reply already started; check the post comments.')
-  }
   const delta = frames - challenge.ghost.frames
   const comparison =
     delta === 0
       ? 'Tied the pinned ghost!'
       : `${formatTime(Math.abs(delta))} ${delta < 0 ? 'ahead of' : 'behind'} the pinned ghost.`
+  const text = `✈ I finished this Updraft challenge in **${formatTime(frames)}**. ${comparison}`
+  const sticky = asUser ? await shareSticky(post) : undefined
+  if (!sticky) return {text}
+  if (!(await dbClaimShare(key, user, 0))) {
+    const previous = await dbShare(key, user)
+    if (previous) return {commentUrl: previous.url, existing: true}
+    throw new HttpError(409, 'Reply already started; check the post comments.')
+  }
   let comment: Awaited<ReturnType<typeof reddit.submitComment>>
   try {
     comment = await reddit.submitComment({
-      id: post,
-      text: `✈ A pilot finished this Updraft challenge in **${formatTime(frames)}**. ${comparison}`,
-      runAs: 'APP',
+      id: sticky,
+      text,
+      runAs: 'USER',
     })
   } catch (err) {
     // Devvit emits this only for a Reddit response that contains API errors.
     if (err instanceof Error && err.message === 'failed to reply to comment') {
       await dbReleaseShare(key, user, 0)
-      throw new HttpError(502, 'Reddit rejected the reply. Try again later.')
     }
-    throw err
+    return {text}
   }
   const url = `https://www.reddit.com/r/${featuredSubreddit}/comments/${post.slice(3)}/_/${comment.id.slice(3)}/`
   await dbSetShare(key, user, {frames, url}).catch(err =>
