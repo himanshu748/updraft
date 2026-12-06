@@ -34,6 +34,7 @@ import {FlightCoach, type LaunchInput, launchCue} from './flight-coach.ts'
 import {goalDelta, goalKey, maxGoalSeconds, parseGoal} from './flight-goal.ts'
 import {drawScraps, type Scrap, spawnBurst, stepScraps} from './fx.ts'
 import {joinButtonLabel, joinCommunityUrl} from './join.ts'
+import {flightKey} from './keyboard.ts'
 import {bindFlightPointer, bindHoldButton} from './pointer.ts'
 import {
   type Camera,
@@ -918,9 +919,7 @@ hud.throw.addEventListener('click', ev =>
 )
 canvas.addEventListener('contextmenu', ev => ev.preventDefault())
 window.addEventListener('keydown', ev => {
-  if (ev.repeat || ev.target instanceof HTMLInputElement) return
-  const onButton = ev.target instanceof HTMLButtonElement
-  if ((ev.code === 'Space' && !onButton) || ev.code === 'ArrowUp') {
+  if (flightKey(ev.code, ev.repeat, ev.target as HTMLElement | null)) {
     ev.preventDefault()
     if (mode === 'aim') quickThrow('keyboard')
     else if (mode === 'flying') holding = true
