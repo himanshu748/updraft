@@ -1264,6 +1264,28 @@ test('sharing without consent or a sticky returns copy text without posting', as
   assert.equal(submit.mock.callCount(), 0)
 })
 
+test('a denied USER comment returns verified copy text without posting as APP', async t => {
+  const user = 'share-permission-denied'
+  await call<RunRsp>(Endpoint.Run, {user, body: {input: best(today)}})
+  const submit = t.mock.method(
+    reddit,
+    'submitComment',
+    async (_options: Parameters<typeof reddit.submitComment>[0]) => {
+      throw Error('User permission not granted')
+    },
+  )
+  const share = (asUser: boolean) =>
+    call<ShareRsp>(Endpoint.Share, {user, body: {day: today, asUser}})
+  const copy = await share(false)
+  assert.equal(copy.status, 200)
+  assert.ok('text' in copy.json)
+  assert.deepEqual(await share(true), copy)
+  assert.equal(submit.mock.callCount(), 1)
+  const options = submit.mock.calls[0]?.arguments[0]
+  assert.equal(options?.runAs, 'USER')
+  assert.equal(options?.id, 't1_results')
+})
+
 test('Reddit posting and joining are unavailable outside the demo subreddit', async () => {
   for (const endpoint of [
     Endpoint.Share,
