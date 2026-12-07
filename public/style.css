@@ -258,7 +258,9 @@ button[hidden] {
   width: 5.25rem;
   min-height: 44px;
   border-radius: 8px;
-  border: 1px solid transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #fff;
+  color: #1d2a44;
   padding: 0 8px;
   font: inherit;
 }
@@ -461,6 +463,13 @@ button[hidden] {
 .podium[hidden] {
   display: none;
 }
+button.subtle-btn {
+  background: rgba(14, 22, 44, 0.55);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 13px;
+  padding: 0.5em 1.1em;
+  min-height: 36px;
+}
 #workshop-dialog {
   pointer-events: auto;
   width: min(calc(100% - 20px), 620px);
@@ -468,29 +477,50 @@ button[hidden] {
   overflow: auto;
   border: 1px solid #687f92;
   border-radius: 18px;
-  padding: 18px;
+  padding: 18px 20px;
   color: #fff;
   background: #152c3f;
+  text-align: left;
+  text-shadow: none;
+}
+#workshop-dialog h2 {
+  margin: 0 0 4px;
+}
+#workshop-dialog .workshop-head p {
+  margin: 0 0 12px;
+  opacity: 0.85;
+  font-size: 14px;
 }
 #workshop-dialog::backdrop {
   background: #06151bb5;
 }
 .workshop-head {
   display: flex;
-  gap: 10px;
+  gap: 10px 14px;
   flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
+}
+.workshop-head > div {
+  flex: 1 1 240px;
 }
 #workshop-form label {
   display: grid;
-  gap: 3px;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
 }
 #workshop-dialog input,
 #workshop-dialog select {
   font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   max-width: 100%;
-  padding: 6px;
+  padding: 6px 8px;
+  border: 1px solid #8ea6b8;
   border-radius: 6px;
+  background: #fff;
+  color: #152c3f;
 }
 #workshop-sectors {
   display: grid;

@@ -459,7 +459,7 @@ function launch(input: LaunchInput): void {
   flight = new Flight(course, aim.lx, aim.ly)
   flightGoal = courseGoal
   mode = 'flying'
-  flightCoach.start(input)
+  flightCoach.start(input, touchControls())
   hud.throw.hidden = true
   hud.climb.hidden = !touchControls()
   hud.hint.classList.remove('aiming')
@@ -769,11 +769,18 @@ function draw(now: number): void {
   const crashed = mode === 'done' && flight.status !== 'finished'
   const wobble = crashed ? Math.min(1, (now - doneAt) / 500) : 0
   const bob = mode === 'aim' && !reduceMotion ? Math.sin(now / 320) * 3.5 : 0
+  let planeHx = crashed ? 0.6 : flight.hx
+  let planeHy = crashed ? -0.8 : flight.hy
+  if (mode === 'aim' && aimFrom && (aim.lx !== 0 || aim.ly !== 0)) {
+    const aimFlight = new Flight(flight.course, aim.lx, aim.ly)
+    planeHx = aimFlight.hx
+    planeHy = aimFlight.hy
+  }
   planes.push({
     x: flight.x,
     y: flight.y + bob - wobble * 6,
-    hx: crashed ? 0.6 : flight.hx,
-    hy: crashed ? -0.8 : flight.hy,
+    hx: planeHx,
+    hy: planeHy,
     color: paper,
     alpha: 1,
     trail,
@@ -788,11 +795,16 @@ function draw(now: number): void {
 }
 
 /** Before the first drag: pulse the plane and point left so a new player knows where to pull. */
-function drawThrowCue(u: number, px: number, py: number): void {
+function drawThrowCue(
+  u: number,
+  px: number,
+  py: number,
+  camScale: number,
+): void {
   const t = (performance.now() % 1400) / 1400
   const reach = Math.min(70 * u, px - 8 * u)
   const tip = px - reach
-  const ty = py - 26 * u
+  const ty = py - Math.max(46 * u, 44 * camScale)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   for (const [color, width] of [
@@ -823,7 +835,7 @@ function drawAim(cam: Camera, bob: number): void {
   const px = (flight.x - cam.x) * cam.scale
   const py = cam.h - (flight.y + bob - cam.y) * cam.scale
   if (!aimFrom || (aim.lx === 0 && aim.ly === 0)) {
-    if (!aimFrom) drawThrowCue(u, px, py)
+    if (!aimFrom) drawThrowCue(u, px, py, cam.scale)
     return
   }
   const preview = new Flight(currentCourse().course, aim.lx, aim.ly)

@@ -13,11 +13,13 @@ export class FlightCoach {
   private glidedAt: number | undefined
   private practiced = false
   private input: LaunchInput = 'keyboard'
+  private touch = true
 
-  start(input: LaunchInput): void {
+  start(input: LaunchInput, touch = true): void {
     this.climbed = false
     this.glidedAt = undefined
     this.input = input
+    this.touch = touch
   }
 
   cue(frame: number, holding: boolean): string {
@@ -35,8 +37,11 @@ export class FlightCoach {
       return frame < this.glidedAt + fps ? 'Gliding · chase the ghost' : ''
     if (this.practiced)
       return frame < 2.5 * fps ? 'Hold to climb · release to glide' : ''
-    return this.input === 'pointer'
-      ? 'Hold the button or sky to climb'
-      : 'Hold Space or ↑ to climb'
+    if (this.input === 'pointer') {
+      return this.touch
+        ? 'Hold the button or sky to climb'
+        : 'Click & hold sky (or Space) to climb'
+    }
+    return 'Hold Space or ↑ to climb'
   }
 }
