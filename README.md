@@ -2,17 +2,17 @@
 
 Throw a paper plane through a new daily wind course inside a Reddit post and race the live ghosts of every pilot who flew before you.
 
-[Play today's race on Reddit](https://www.reddit.com/r/updraft_daily_dev/comments/1ydvydz/updraft_dec_6_brisk_spire_sunday_drift/) ·
+[Play today's race on Reddit](https://www.reddit.com/r/updraft_daily_dev/) (newest daily post is at the top) ·
 [Demo subreddit](https://www.reddit.com/r/updraft_daily_dev/) ·
 [Live Reddit capture](https://youtu.be/KYHMYAWMuhU) ·
 [Devpost](https://devpost.com/software/updraft-vjakg5) ·
 [Devvit app listing](https://developers.reddit.com/apps/updraft-daily)
 
-<img src="docs/devpost/thumbnail.png" width="640" alt="Updraft paper plane mid-flight threading boost rings and riding thermals alongside rival ghosts">
+![Updraft paper plane mid-flight threading boost rings and riding thermals alongside rival ghosts](https://raw.githubusercontent.com/himanshu748/updraft/main/docs/devpost/thumbnail.png)
 
 ## How a round plays
 
-1. **Open today's post** on [r/updraft_daily_dev](https://www.reddit.com/r/updraft_daily_dev/comments/1ydvydz/updraft_dec_6_brisk_spire_sunday_drift/) and tap **Throw** or **Chase**.
+1. **Open today's post** at the top of [r/updraft_daily_dev](https://www.reddit.com/r/updraft_daily_dev/) (a new course posts itself at 00:01 UTC every day) and tap **Throw** or **Chase**.
 2. **Launch and fly in two controls:** Tap **Throw** (or drag back from the plane and release to aim your launch angle). Hold anywhere in the sky—or press `Space` / `↑`—to climb; release to glide.
 3. **Read the sky:** Ride rising thermals for lift, thread boost rings for speed bursts, weave around headwinds and drifting balloons, and cross the finish gate. Your time appears the instant you cross.
 4. **Chase ghosts and shave off seconds:** Race the par pilot, your personal best, or any rival from today's leaderboard. Check checkpoint splits to see where you gained or lost time, set a local personal time goal, and climb the Monday–Sunday weekly medal standings.
@@ -42,4 +42,4 @@ Open `http://localhost:5180` for a full local race (with seeded ghosts and worki
 - **Architecture:** Devvit Web Interactive Post with a zero-dependency TypeScript Canvas client (`src/client/`) and deterministic fixed-step physics simulation (`src/shared/sim.ts`). Instead of trusting client-reported times, the client submits only the launch vector and climb toggle frames; the server replays the exact inputs in `src/shared/sim.ts` before writing scores, ghosts, medals, and streaks to Devvit Redis.
 - **Daily automation:** A scheduled Devvit job posts a fresh date-seeded sky every day at UTC midnight; an autopilot verifies every generated course is finishable and computes gold, silver, and bronze par times automatically.
 - **Devvit compliance & resilience:** Guest play works offline from post metadata; stalled requests abort cleanly without blocking flight; comment sharing and subreddit joining require explicit player action and fail gracefully to copyable text or community links.
-- **Verification & links:** Full live Reddit records, multi-account leaderboard checks, mobile touch controls, and caveats are documented in [PROOF.md](PROOF.md) and [Development](docs/development.md) (including the [mobile judge check](docs/development.md#mobile-judge-check)). See also the [local Devvit walkthrough](https://youtu.be/-eHnO1w_3ok) and [BSD 3-Clause License](LICENSE).
+- **Verification & links:** Full live Reddit records, multi-account leaderboard checks, mobile touch controls, and caveats are documented in [PROOF.md](PROOF.md) and [Development](docs/development.md) (including the [mobile judge check](docs/development.md#mobile-judge-check)). See also the [local Devvit walkthrough](https://youtu.be/-eHnO1w_3ok) and [MIT License](LICENSE) (the Devvit template's BSD-3-Clause notice is kept in [LICENSE-devvit-template.md](LICENSE-devvit-template.md)).
