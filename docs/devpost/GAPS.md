@@ -5,20 +5,20 @@ Audit of what a first-time player or reviewer hits in the first 30 seconds of op
 ## Fixed on this branch (`hark/devpost-polish`)
 
 1. **Desktop first-flight coaching cue referenced a hidden touch button (`src/client/flight-coach.ts`, `src/client/game.ts`)**
-   - *Before:* Launching via mouse click/drag on desktop triggered the pointer cue `"Hold the button or sky to climb"` even though the `#climb` touch button is hidden on non-touch screens.
-   - *Fix:* Passed `touchControls()` into `flightCoach.start(input, touch)` so desktop pointer launches show `"Click & hold sky (or Space) to climb"` while touch devices keep `"Hold the button or sky to climb"`. Added regression unit test in `src/client/flight-coach.test.ts`.
+   - _Before:_ Launching via mouse click/drag on desktop triggered the pointer cue `"Hold the button or sky to climb"` even though the `#climb` touch button is hidden on non-touch screens.
+   - _Fix:_ Passed `touchControls()` into `flightCoach.start(input, touch)` so desktop pointer launches show `"Click & hold sky (or Space) to climb"` while touch devices keep `"Hold the button or sky to climb"`. Added regression unit test in `src/client/flight-coach.test.ts`.
 
 2. **Paper plane stayed frozen horizontal while dragging the slingshot (`src/client/game.ts`)**
-   - *Before:* Dragging left/down to aim updated the dotted trajectory arc, but the paper plane sprite stayed flat until release, dulling the tactile launch feel.
-   - *Fix:* Computed the preview heading from `new Flight(flight.course, aim.lx, aim.ly)` while dragging so the paper plane tilts live into the exact launch angle.
+   - _Before:_ Dragging left/down to aim updated the dotted trajectory arc, but the paper plane sprite stayed flat until release, dulling the tactile launch feel.
+   - _Fix:_ Computed the preview heading from `new Flight(flight.course, aim.lx, aim.ly)` while dragging so the paper plane tilts live into the exact launch angle.
 
 3. **Initial throw-drag cue arrow overlapped the red launch flag (`src/client/game.ts`)**
-   - *Before:* `drawThrowCue` drew its drag-left indicator at `py - 26 * u`, colliding with the red launch flag right above the plane on desktop viewports.
-   - *Fix:* Raised the cue to `py - Math.max(46 * u, 44 * camScale)` so it floats cleanly above the flag.
+   - _Before:_ `drawThrowCue` drew its drag-left indicator at `py - 26 * u`, colliding with the red launch flag right above the plane on desktop viewports.
+   - _Fix:_ Raised the cue to `py - Math.max(46 * u, 44 * camScale)` so it floats cleanly above the flag.
 
 4. **Splash CTA clutter & Course Workshop dialog readability (`public/splash.html`, `public/game.html`, `public/style.css`)**
-   - *Before:* `Report an issue` sat at full button weight right between `Course workshop` and the featured course card; the Course Workshop modal inherited centered text and white text-shadow over form fields; the personal time goal input lacked a placeholder and crisp background contrast; HTML pages lacked an inline favicon (causing a 404 console error locally).
-   - *Fix:* Moved `Report an issue` to a subtle `.subtle-btn` below the cards, cleaned up Course Workshop alignment/typography/input contrast, added `placeholder="24.00"` and solid contrast to the goal input, and added an inline SVG paper-plane favicon to `splash.html` and `game.html`.
+   - _Before:_ `Report an issue` sat at full button weight right between `Course workshop` and the featured course card; the Course Workshop modal inherited centered text and white text-shadow over form fields; the personal time goal input lacked a placeholder and crisp background contrast; HTML pages lacked an inline favicon (causing a 404 console error locally).
+   - _Fix:_ Moved `Report an issue` to a subtle `.subtle-btn` below the cards, cleaned up Course Workshop alignment/typography/input contrast, added `placeholder="24.00"` and solid contrast to the goal input, and added an inline SVG paper-plane favicon to `splash.html` and `game.html`.
 
 ## Remaining gaps (not shipped here)
 
