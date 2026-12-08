@@ -7,6 +7,10 @@
       content="width=device-width, maximum-scale=1, minimum-scale=1, user-scalable=no"
     >
     <title>Updraft</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff4500' d='M3 16 29 5 20 27l-5-7-6 3 2-6z'/%3E%3C/svg%3E"
+    >
     <link rel="modulepreload" href="splash.js">
     <link rel="modulepreload" href="game.js">
     <link rel="stylesheet" href="style.css">
@@ -34,7 +38,6 @@
         Browse daily courses
       </button>
       <button id="workshop" type="button">Course workshop</button>
-      <button id="support" type="button">Report an issue</button>
       <section
         id="featured-course"
         class="plate"
@@ -65,6 +68,9 @@
         <strong>Weekly challenges</strong>
         <ul id="community-recap-challenges"></ul>
       </section>
+      <button id="support" type="button" class="subtle-btn">
+        Report an issue
+      </button>
       <dialog id="workshop-dialog" aria-labelledby="workshop-title">
         <div class="workshop-head">
           <div>

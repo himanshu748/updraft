@@ -26,6 +26,14 @@ test('an unfinished coaching sequence starts over with the new launch input', ()
   assert.equal(coach.cue(1, false), 'Hold Space or ↑ to climb')
 })
 
+test('desktop pointer launches do not mention a hidden touch climb button', () => {
+  const coach = new FlightCoach()
+  coach.start('pointer', false)
+  assert.equal(coach.cue(10, false), 'Click & hold sky (or Space) to climb')
+  coach.start('pointer', true)
+  assert.equal(coach.cue(10, false), 'Hold the button or sky to climb')
+})
+
 test('climbing interrupts a glide cue and releasing starts a fresh glide cue', () => {
   const coach = new FlightCoach()
   coach.start('keyboard')
