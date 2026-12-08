@@ -4,6 +4,7 @@ import type {Ghost} from '../shared/api.ts'
 import {autopilot, dailyCourse} from '../shared/bot.ts'
 import {fps} from '../shared/sim.ts'
 import {
+  featuredChaseLabel,
   leadSeconds,
   parPilot,
   personalBest,
@@ -114,4 +115,16 @@ test('replay splits omit checkpoints either pilot never reached', () => {
     rivalSplits(course, rival, {...rival, lx: rival.lx + 10}),
     [],
   )
+})
+
+test('the featured course button never repeats the daily chase label', () => {
+  assert.equal(
+    featuredChaseLabel('paper_ace'),
+    'Fly featured course · vs u/paper_ace',
+  )
+  assert.equal(
+    featuredChaseLabel(parPilot),
+    'Fly featured course · vs the par pilot',
+  )
+  assert.notEqual(featuredChaseLabel('paper_ace'), 'Chase u/paper_ace')
 })

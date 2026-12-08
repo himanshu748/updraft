@@ -23,6 +23,15 @@ export function pilotName(name: string): string {
   return `u/${name}`
 }
 
+/**
+ * Label for the moderator's featured community course button. It names the
+ * course rather than only the rival, so it never reads the same as the daily
+ * race button ("Chase u/…") right above it.
+ */
+export function featuredChaseLabel(rival: string): string {
+  return `Fly featured course · vs ${pilotName(rival)}`
+}
+
 /** Compare first crossings at the same points on the course. Negative means ahead. */
 export function rivalSplits(course: Course, player: RunInput, rival: RunInput) {
   function crossings(input: RunInput): number[] {

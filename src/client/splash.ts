@@ -18,7 +18,13 @@ import {simulate} from '../shared/sim.ts'
 import {flightBriefing} from './briefing.ts'
 import {fetchDay, postChallenge} from './fetch.ts'
 import {type Camera, drawPlane, ghostColors} from './render.ts'
-import {parPilot, personalBest, pickRaceTarget, pilotName} from './rival.ts'
+import {
+  featuredChaseLabel,
+  parPilot,
+  personalBest,
+  pickRaceTarget,
+  pilotName,
+} from './rival.ts'
 import {installWorkshop} from './workshop.ts'
 
 const canvas = document.getElementById('map') as HTMLCanvasElement
@@ -300,7 +306,7 @@ async function init(): Promise<void> {
     const name = document.getElementById('featured-name')
     if (feature && chase && name) {
       const {title, creator, rival, courseId, ghostId} = info.featured
-      chase.textContent = `Chase ${pilotName(rival)}`
+      chase.textContent = featuredChaseLabel(rival)
       const designer = courseDesigner(creator)
       name.textContent = `${title} · by ${designer}`
       feature.hidden = false
