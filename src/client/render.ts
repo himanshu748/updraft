@@ -38,6 +38,35 @@ export const ghostColors = [
   '#ff7a45',
 ]
 
+export function windBandLabelTx(
+  x0: number,
+  x1: number,
+  camW: number,
+  textWidth: number,
+  scale: number,
+): number | undefined {
+  const sliceStart = Math.max(x0, 0)
+  const sliceEnd = Math.min(x1, camW)
+  const visibleWidth = sliceEnd - sliceStart
+  if (visibleWidth < textWidth) return undefined
+
+  const pad = 12 * scale
+  const paddedStart = sliceStart + pad
+  const paddedEnd = sliceEnd - textWidth - pad
+  const viewportEnd = camW - textWidth - pad
+  const clamp = (value: number, low: number, high: number): number =>
+    Math.min(Math.max(value, low), high)
+
+  if (paddedEnd >= paddedStart && viewportEnd >= pad) {
+    const tx = clamp(sliceStart + pad, pad, viewportEnd)
+    return clamp(tx, paddedStart, paddedEnd)
+  }
+
+  const fitEnd = sliceEnd - textWidth
+  const tx = clamp(sliceStart, 0, Math.max(0, camW - textWidth))
+  return clamp(tx, sliceStart, fitEnd)
+}
+
 interface Cloud {
   x: number
   y: number
@@ -202,11 +231,8 @@ export class Scene {
       ctx.textAlign = 'left'
       ctx.fillStyle = tail ? 'rgba(255,255,255,0.9)' : 'rgba(255,240,242,0.95)'
       const text = tail ? 'TAILWIND →' : '← HEADWIND'
-      const tx = Math.min(
-        Math.max(x0 + 12 * s, 12 * s),
-        x1 - ctx.measureText(text).width - 12 * s,
-      )
-      ctx.fillText(text, tx, y0 + size + 8 * s)
+      const tx = windBandLabelTx(x0, x1, cam.w, ctx.measureText(text).width, s)
+      if (tx !== undefined) ctx.fillText(text, tx, y0 + size + 8 * s)
     }
 
     // rings
